@@ -85,7 +85,13 @@ endif()
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
 include(GNUInstallDirs)
-install(TARGETS omasip RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(FILES share/omasip.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-install(FILES share/omasip.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
-install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omasip)
+install(TARGETS omasip
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  BUNDLE DESTINATION .
+)
+if(UNIX AND NOT APPLE AND NOT ANDROID)
+  install(FILES share/omasip.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+  install(FILES share/omasip.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+  install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/omasip)
+endif()

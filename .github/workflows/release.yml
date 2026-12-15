@@ -1,9 +1,13 @@
 name: Release
 
-# Disparado à mão: um release é entrega, não algo para sair a cada push.
+# Disparado automaticamente quando o CI termina com sucesso na main, ou à mão via workflow_dispatch.
 # Gera o AppImage, o pacote do Windows, o DMG do macOS Intel e o APK do Android em paralelo.
 # Publica os arquivos e o SHA256SUMS quando os quatro builds passarem.
 on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
@@ -21,21 +25,26 @@ permissions:
 
 jobs:
   linux:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     uses: ./.github/workflows/appimage.yml
     with:
       tag: ${{ inputs.tag }}
 
   windows:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     uses: ./.github/workflows/windows.yml
 
   macos:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     uses: ./.github/workflows/macos.yml
 
   android:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     uses: ./.github/workflows/android.yml
     secrets: inherit
 
   publicar:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     needs: [linux, windows, macos, android]
     runs-on: ubuntu-24.04
 
