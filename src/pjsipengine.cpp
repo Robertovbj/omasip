@@ -338,6 +338,27 @@ bool PjsipEngine::initialize(QString *error) {
         m_impl->endpoint.libStart();
         m_impl->initialized = true;
 
+        // Keep only standard VoIP codecs so outgoing UDP INVITE packets stay
+        // well below the 1500-byte Ethernet MTU (large SDPs with 15+ codecs get
+        // silently dropped by NAT/firewalls while small REGISTER packets pass).
+        try {
+            const auto codecs = m_impl->endpoint.codecEnum2();
+            for (const auto &c : codecs) {
+                const QString id = QString::fromStdString(c.codecId);
+                int prio = 0;
+                if (id.startsWith(QStringLiteral("opus/"), Qt::CaseInsensitive))
+                    prio = 220;
+                else if (id.startsWith(QStringLiteral("PCMU/8000"), Qt::CaseInsensitive))
+                    prio = 210;
+                else if (id.startsWith(QStringLiteral("PCMA/8000"), Qt::CaseInsensitive))
+                    prio = 205;
+                else if (id.startsWith(QStringLiteral("G722/16000"), Qt::CaseInsensitive))
+                    prio = 200;
+                m_impl->endpoint.codecSetPriority(c.codecId, static_cast<pj_uint8_t>(prio));
+            }
+        } catch (const pj::Error &) {
+        }
+
         // Route PJSIP's ALSA layer through PipeWire/default, and enumerate real
         // PipeWire/PulseAudio devices (Bluetooth headsets, USB mics, HDMI, etc.).
         const int inDev = m_impl->findAlsaGatewayDev(true);
@@ -402,6 +423,12 @@ void PjsipEngine::registerAccount(const SipAccountConfig &config) {
 
         if (!config.outboundProxy.isEmpty())
             acfg.sipConfig.proxies.push_back(config.outboundProxy.toStdString());
+        else
+            acfg.sipConfig.proxies.push_back((regUri + QStringLiteral(";lr")).toStdString());
+
+        acfg.natConfig.contactRewriteUse = 1;
+        acfg.natConfig.viaRewriteUse = 1;
+        acfg.natConfig.sdpNatRewriteUse = 1;
 
         pj::AuthCredInfo cred("digest", "*", config.username.toStdString(), 0, config.password.toStdString());
         acfg.sipConfig.authCreds.push_back(cred);
