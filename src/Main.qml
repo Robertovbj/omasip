@@ -41,6 +41,7 @@ ApplicationWindow {
                                        || preferencesDialog.opened || contactDialog.opened
                                        || transferDialog.opened
     readonly property bool typing: dialogOpen
+                                   || hintLayer.visible
                                    || searchField.activeFocus
                                    || dialField.activeFocus
                                    || chatInput.activeFocus
@@ -93,6 +94,7 @@ ApplicationWindow {
     Shortcut { sequence: "1"; enabled: !win.typing && !backend.inCall; onActivated: win.sidebarTab = 0 }
     Shortcut { sequence: "2"; enabled: !win.typing && !backend.inCall; onActivated: win.sidebarTab = 1 }
     Shortcut { sequence: "3"; enabled: !win.typing && !backend.inCall; onActivated: win.sidebarTab = 2 }
+    Shortcut { sequence: "F"; enabled: !win.typing; onActivated: hintLayer.start() }
     Shortcut { sequence: "A"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.answerIncoming(false) }
     Shortcut { sequence: "M"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleMute() }
     Shortcut { sequence: "H"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleHold() }
@@ -1320,4 +1322,10 @@ ApplicationWindow {
     PreferencesDialog { id: preferencesDialog; objectName: "preferencesDialog" }
     ContactDialog { id: contactDialog; objectName: "contactDialog" }
     TransferDialog { id: transferDialog; objectName: "transferDialog" }
+
+    HintLayer {
+        id: hintLayer
+        hostWindow: win
+        parent: win.contentItem
+    }
 }

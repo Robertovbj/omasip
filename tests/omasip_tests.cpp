@@ -17,6 +17,7 @@
 #include "backend.h"
 #include "database.h"
 #include "fakesipengine.h"
+#include "linkhints.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -494,6 +495,8 @@ private slots:
         engine.rootContext()->setContextProperty("translator", &translator);
         engine.rootContext()->setContextProperty("theme", &theme);
         engine.rootContext()->setContextProperty("backend", &backend);
+        LinkHints linkHints;
+        engine.rootContext()->setContextProperty("linkHints", &linkHints);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
@@ -515,6 +518,15 @@ private slots:
         QTRY_VERIFY(help->property("opened").toBool());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
+
+        // Vimium link hints open on 'F' with clickable targets and close on Escape.
+        auto *hints = item(window->contentItem(), "hintLayer");
+        QVERIFY(hints);
+        QTest::keyClick(window, Qt::Key_F);
+        QTRY_VERIFY(hints->isVisible());
+        QVERIFY(hints->property("targets").toList().size() > 5);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!hints->isVisible());
 
         // Simulate incoming call, verify banner appears, answer with 'A', mute with 'M', hang up with Escape.
         fakePtr->simulateIncomingCall(accId, "sip:2000@pbx.local", "Maria", false);

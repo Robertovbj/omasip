@@ -7,6 +7,7 @@
         <file alias="AppButton.qml">AppButton.qml</file>
         <file alias="AppTextField.qml">AppTextField.qml</file>
         <file alias="AppSelect.qml">AppSelect.qml</file>
+        <file alias="HintLayer.qml">HintLayer.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>
         <file alias="AccountsDialog.qml">AccountsDialog.qml</file>
         <file alias="PreferencesDialog.qml">PreferencesDialog.qml</file>

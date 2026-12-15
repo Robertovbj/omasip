@@ -72,6 +72,7 @@ Popup {
             Repeater {
                 model: [
                     { key: "?", label: qsTr("Show keyboard shortcuts") },
+                    { key: "F", label: qsTr("Click any control (Vimium hints)") },
                     { key: "Ctrl+K", label: qsTr("Focus search") },
                     { key: "1 / 2 / 3", label: qsTr("Switch Recents, Contacts, Messages") },
                     { key: "Ctrl+N", label: qsTr("New contact") },

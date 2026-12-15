@@ -17,6 +17,7 @@ Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Oma
 | Key | Action |
 | --- | --- |
 | `?` / `F1` | Show keyboard shortcuts |
+| `F` | Click any control (Vimium hints) |
 | `Ctrl+K` | Focus search |
 | `1` / `2` / `3` | Switch Recents, Contacts, Messages |
 | `Ctrl+N` | New contact |

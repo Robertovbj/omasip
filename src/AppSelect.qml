@@ -98,8 +98,6 @@ ColumnLayout {
                 name: "chevron-down"
                 color: dropdown.opened ? theme.accent : root.mutedText
                 opacity: root.interactive ? 1.0 : 0.45
-                rotation: dropdown.opened ? 180 : 0
-                Behavior on rotation { NumberAnimation { duration: 140 } }
             }
         }
 
