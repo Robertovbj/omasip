@@ -24,6 +24,7 @@ AbstractButton {
     bottomInset: 0
     leftInset: 0
     rightInset: 0
+    hoverEnabled: true
     focusPolicy: Qt.TabFocus
 
     readonly property color fgColor: !control.enabled
@@ -80,15 +81,15 @@ AbstractButton {
             }
             if (control.ghost) {
                 return control.down
-                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
                     : control.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.12)
                         : "transparent"
             }
             return control.down
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.19)
                 : control.hovered
-                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.10)
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.13)
                     : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.05 : 0.06)
         }
         border.color: control.visualFocus

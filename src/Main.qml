@@ -56,8 +56,8 @@ ApplicationWindow {
     // Subtle surface tokens derived from the live Omarchy palette.
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
     readonly property color surfaceSubtle: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.035 : 0.045)
-    readonly property color surfaceHover: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.07 : 0.08)
-    readonly property color surfacePressed: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.14)
+    readonly property color surfaceHover: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.09 : 0.12)
+    readonly property color surfacePressed: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.14 : 0.18)
     readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
     readonly property color statusGreen: theme.colors.green || "#4CAF50"
     readonly property color statusYellow: theme.colors.yellow || "#FFC107"
@@ -544,6 +544,7 @@ ApplicationWindow {
                                                 bottomInset: 0
                                                 leftInset: 0
                                                 rightInset: 0
+                                                hoverEnabled: true
 
                                                 HoverHandler {
                                                     cursorShape: Qt.PointingHandCursor
@@ -1218,6 +1219,7 @@ ApplicationWindow {
                                                 bottomInset: 0
                                                 leftInset: 0
                                                 rightInset: 0
+                                                hoverEnabled: true
                                                 focusPolicy: Qt.NoFocus
 
                                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -1687,6 +1689,7 @@ ApplicationWindow {
                                                     bottomInset: 0
                                                     leftInset: 0
                                                     rightInset: 0
+                                                    hoverEnabled: true
 
                                                     HoverHandler {
                                                         cursorShape: Qt.PointingHandCursor
@@ -1988,6 +1991,7 @@ ApplicationWindow {
                             bottomInset: 0
                             leftInset: 0
                             rightInset: 0
+                            hoverEnabled: true
 
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
 

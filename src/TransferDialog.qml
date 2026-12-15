@@ -131,6 +131,7 @@ Popup {
                 bottomInset: 0
                 leftInset: 0
                 rightInset: 0
+                hoverEnabled: true
                 focusPolicy: Qt.TabFocus
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }

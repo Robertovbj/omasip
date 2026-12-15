@@ -66,6 +66,7 @@ ColumnLayout {
         bottomInset: 0
         leftInset: 0
         rightInset: 0
+        hoverEnabled: true
         focusPolicy: Qt.TabFocus
         KeyNavigation.up: root.navUp
         KeyNavigation.down: root.navDown
@@ -123,9 +124,9 @@ ColumnLayout {
             color: !root.interactive
                 ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.025)
                 : trigger.down || dropdown.opened
-                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
                     : trigger.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.065)
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.10)
                         : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.035 : 0.05)
             border.color: dropdown.opened || trigger.visualFocus ? theme.accent : root.hairline
             border.width: dropdown.opened || trigger.visualFocus ? 1.5 : 1
@@ -217,6 +218,7 @@ ColumnLayout {
                     bottomInset: 0
                     leftInset: 0
                     rightInset: 0
+                    hoverEnabled: true
 
                     HoverHandler {
                         cursorShape: Qt.PointingHandCursor
@@ -257,9 +259,9 @@ ColumnLayout {
                     background: Rectangle {
                         radius: Math.min(4, theme.radius + 1)
                         color: optBtn.down
-                            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
                             : (optBtn.hovered || optBtn.highlighted)
-                                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.12)
                                 : optBtn.selected
                                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
                                     : "transparent"

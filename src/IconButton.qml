@@ -19,6 +19,7 @@ AbstractButton {
     bottomInset: 0
     leftInset: 0
     rightInset: 0
+    hoverEnabled: true
     focusPolicy: Qt.TabFocus
 
     ToolTip.visible: hovered && tooltipText !== ""
@@ -42,14 +43,16 @@ AbstractButton {
 
     background: Rectangle {
         radius: Math.min(6, theme.radius + 2)
-        color: control.down
-            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
-            : control.hovered
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
-                : "transparent"
+        color: !control.enabled
+            ? "transparent"
+            : control.down
+                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.20)
+                : control.hovered
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                    : "transparent"
         border.color: control.visualFocus ? theme.accent : "transparent"
         border.width: control.visualFocus ? 1.5 : 0
 
-        Behavior on color { ColorAnimation { duration: 140 } }
+        Behavior on color { ColorAnimation { duration: 120 } }
     }
 }
