@@ -1,0 +1,597 @@
+#include "pjsipengine.h"
+
+#include <QMetaObject>
+
+#ifdef OMASIP_HAS_PJSIP
+#include <pjsua2.hpp>
+#include <QHash>
+#include <QMutex>
+
+namespace {
+
+QString stateName(pjsip_inv_state state) {
+    switch (state) {
+    case PJSIP_INV_STATE_CALLING:
+        return QStringLiteral("calling");
+    case PJSIP_INV_STATE_INCOMING:
+        return QStringLiteral("incoming");
+    case PJSIP_INV_STATE_EARLY:
+        return QStringLiteral("early");
+    case PJSIP_INV_STATE_CONNECTING:
+    case PJSIP_INV_STATE_CONFIRMED:
+        return QStringLiteral("confirmed");
+    case PJSIP_INV_STATE_DISCONNECTED:
+    default:
+        return QStringLiteral("disconnected");
+    }
+}
+
+QString extractDisplayName(const QString &remoteInfo) {
+    const int lt = remoteInfo.indexOf('<');
+    if (lt > 0) {
+        QString name = remoteInfo.left(lt).trimmed();
+        if (name.startsWith('"') && name.endsWith('"') && name.size() >= 2)
+            name = name.mid(1, name.size() - 2);
+        if (!name.isEmpty())
+            return name;
+    }
+    return remoteInfo;
+}
+
+class OmasipAccount;
+class OmasipCall;
+
+} // namespace
+
+struct PjsipEngine::Impl {
+    PjsipEngine *owner = nullptr;
+    pj::Endpoint endpoint;
+    bool initialized = false;
+    int udpTransportId = -1;
+    int tcpTransportId = -1;
+    int tlsTransportId = -1;
+    int captureDevId = PJMEDIA_AUD_DEFAULT_CAPTURE_DEV;
+    int playbackDevId = PJMEDIA_AUD_DEFAULT_PLAYBACK_DEV;
+    int videoDevId = PJMEDIA_VID_DEFAULT_CAPTURE_DEV;
+    QHash<QString, std::shared_ptr<OmasipAccount>> accounts;
+    QHash<int, std::shared_ptr<OmasipCall>> calls;
+    QHash<int, bool> mutedCalls;
+    QHash<int, bool> heldCalls;
+    QHash<int, bool> videoCalls;
+
+    SipCallInfo snapshotCall(pj::Call &call, const QString &accountId, const QString &direction) const {
+        SipCallInfo info;
+        try {
+            const pj::CallInfo ci = call.getInfo();
+            info.callId = ci.id;
+            info.accountId = accountId;
+            info.remoteUri = QString::fromStdString(ci.remoteUri);
+            info.remoteName = extractDisplayName(QString::fromStdString(ci.remoteInfo));
+            info.direction = direction;
+            info.state = stateName(ci.state);
+            info.muted = mutedCalls.value(ci.id, false);
+            info.onHold = heldCalls.value(ci.id, false);
+            info.videoEnabled = videoCalls.value(ci.id, false);
+            info.durationSeconds = static_cast<int>(ci.connectDuration.sec);
+            info.statusReason = QString::fromStdString(ci.lastReason);
+        } catch (const pj::Error &) {
+        }
+        return info;
+    }
+};
+
+namespace {
+
+class OmasipCall : public pj::Call {
+public:
+    OmasipCall(pj::Account &acc, PjsipEngine::Impl *impl, QString accountId, QString direction,
+               int callId = PJSUA_INVALID_ID)
+        : pj::Call(acc, callId), m_impl(impl), m_accountId(std::move(accountId)), m_direction(std::move(direction)) {}
+
+    void onCallState(pj::OnCallStateParam &) override {
+        const SipCallInfo info = m_impl->snapshotCall(*this, m_accountId, m_direction);
+        QMetaObject::invokeMethod(
+            m_impl->owner,
+            [impl = m_impl, info] {
+                if (info.state == QStringLiteral("disconnected")) {
+                    impl->calls.remove(info.callId);
+                    impl->mutedCalls.remove(info.callId);
+                    impl->heldCalls.remove(info.callId);
+                    impl->videoCalls.remove(info.callId);
+                }
+                emit impl->owner->callStateChanged(info);
+            },
+            Qt::QueuedConnection);
+    }
+
+    void onCallMediaState(pj::OnCallMediaStateParam &) override {
+        try {
+            const pj::CallInfo ci = getInfo();
+            for (unsigned i = 0; i < ci.media.size(); ++i) {
+                if (ci.media[i].type == PJMEDIA_TYPE_AUDIO
+                    && (ci.media[i].status == PJSUA_CALL_MEDIA_ACTIVE
+                        || ci.media[i].status == PJSUA_CALL_MEDIA_REMOTE_HOLD)) {
+                    pj::AudioMedia audMed = getAudioMedia(static_cast<int>(i));
+                    pj::AudDevManager &mgr = m_impl->endpoint.audDevManager();
+                    audMed.startTransmit(mgr.getPlaybackDevMedia());
+                    if (!m_impl->mutedCalls.value(ci.id, false))
+                        mgr.getCaptureDevMedia().startTransmit(audMed);
+                }
+            }
+        } catch (const pj::Error &) {
+        }
+    }
+
+    QString accountId() const { return m_accountId; }
+    QString direction() const { return m_direction; }
+
+private:
+    PjsipEngine::Impl *m_impl;
+    QString m_accountId;
+    QString m_direction;
+};
+
+class OmasipAccount : public pj::Account {
+public:
+    OmasipAccount(PjsipEngine::Impl *impl, QString accountId) : m_impl(impl), m_accountId(std::move(accountId)) {}
+
+    void onRegState(pj::OnRegStateParam &prm) override {
+        QString state = QStringLiteral("unregistered");
+        if (prm.code >= 200 && prm.code < 300)
+            state = prm.expiration > 0 ? QStringLiteral("registered") : QStringLiteral("unregistered");
+        else if (prm.code >= 100 && prm.code < 200)
+            state = QStringLiteral("registering");
+        else
+            state = QStringLiteral("failed");
+
+        const QString reason = QStringLiteral("%1 %2").arg(prm.code).arg(QString::fromStdString(prm.reason));
+        QMetaObject::invokeMethod(
+            m_impl->owner,
+            [owner = m_impl->owner, id = m_accountId, state, reason] {
+                emit owner->registrationStateChanged(id, state, reason);
+            },
+            Qt::QueuedConnection);
+    }
+
+    void onIncomingCall(pj::OnIncomingCallParam &iprm) override {
+        auto call = std::make_shared<OmasipCall>(*this, m_impl, m_accountId, QStringLiteral("incoming"), iprm.callId);
+        const SipCallInfo info = m_impl->snapshotCall(*call, m_accountId, QStringLiteral("incoming"));
+        QMetaObject::invokeMethod(
+            m_impl->owner,
+            [impl = m_impl, call, info] {
+                impl->calls.insert(info.callId, call);
+                emit impl->owner->incomingCall(info);
+            },
+            Qt::QueuedConnection);
+    }
+
+    void onInstantMessage(pj::OnInstantMessageParam &prm) override {
+        const QString fromUri = QString::fromStdString(prm.fromUri);
+        const QString fromName = extractDisplayName(fromUri);
+        const QString body = QString::fromStdString(prm.msgBody);
+        QMetaObject::invokeMethod(
+            m_impl->owner,
+            [owner = m_impl->owner, id = m_accountId, fromUri, fromName, body] {
+                emit owner->messageReceived(id, fromUri, fromName, body);
+            },
+            Qt::QueuedConnection);
+    }
+
+    void onInstantMessageStatus(pj::OnInstantMessageStatusParam &prm) override {
+        const QString target = QString::fromStdString(prm.toUri);
+        const bool ok = prm.code >= 200 && prm.code < 300;
+        const QString reason = QStringLiteral("%1 %2").arg(prm.code).arg(QString::fromStdString(prm.reason));
+        QMetaObject::invokeMethod(
+            m_impl->owner,
+            [owner = m_impl->owner, id = m_accountId, target, ok, reason] {
+                emit owner->messageStatusChanged(id, target, ok, reason);
+            },
+            Qt::QueuedConnection);
+    }
+
+private:
+    PjsipEngine::Impl *m_impl;
+    QString m_accountId;
+};
+
+} // namespace
+
+PjsipEngine::PjsipEngine(QObject *parent) : SipEngine(parent), m_impl(std::make_unique<Impl>()) {
+    m_impl->owner = this;
+}
+
+PjsipEngine::~PjsipEngine() {
+    shutdown();
+}
+
+bool PjsipEngine::initialize(QString *error) {
+    if (m_impl->initialized)
+        return true;
+    try {
+        m_impl->endpoint.libCreate();
+        pj::EpConfig epCfg;
+        epCfg.logConfig.level = 2;
+        epCfg.logConfig.consoleLevel = 0;
+        epCfg.uaConfig.userAgent = "Omasip/0.1";
+        m_impl->endpoint.libInit(epCfg);
+
+        pj::TransportConfig udpCfg;
+        udpCfg.port = 0;
+        m_impl->udpTransportId = m_impl->endpoint.transportCreate(PJSIP_TRANSPORT_UDP, udpCfg);
+
+        pj::TransportConfig tcpCfg;
+        tcpCfg.port = 0;
+        m_impl->tcpTransportId = m_impl->endpoint.transportCreate(PJSIP_TRANSPORT_TCP, tcpCfg);
+
+        try {
+            pj::TransportConfig tlsCfg;
+            tlsCfg.port = 0;
+            m_impl->tlsTransportId = m_impl->endpoint.transportCreate(PJSIP_TRANSPORT_TLS, tlsCfg);
+        } catch (const pj::Error &) {
+            m_impl->tlsTransportId = -1;
+        }
+
+        m_impl->endpoint.libStart();
+        m_impl->initialized = true;
+        return true;
+    } catch (const pj::Error &e) {
+        if (error)
+            *error = QString::fromStdString(e.info());
+        return false;
+    }
+}
+
+void PjsipEngine::shutdown() {
+    if (!m_impl || !m_impl->initialized)
+        return;
+    try {
+        m_impl->calls.clear();
+        m_impl->accounts.clear();
+        m_impl->endpoint.libDestroy();
+    } catch (const pj::Error &) {
+    }
+    m_impl->initialized = false;
+}
+
+bool PjsipEngine::isRealEngine() const {
+    return true;
+}
+
+QString PjsipEngine::engineName() const {
+    return QStringLiteral("PJSIP %1").arg(QString::fromStdString(pj::Endpoint::instance().libVersion().full));
+}
+
+void PjsipEngine::registerAccount(const SipAccountConfig &config) {
+    if (!m_impl->initialized)
+        return;
+    unregisterAccount(config.id);
+    try {
+        pj::AccountConfig acfg;
+        QString uri = QStringLiteral("sip:%1@%2").arg(config.username, config.domain);
+        if (!config.displayName.isEmpty())
+            uri = QStringLiteral("\"%1\" <%2>").arg(config.displayName, uri);
+        acfg.idUri = uri.toStdString();
+
+        QString regUri = QStringLiteral("sip:%1").arg(config.domain);
+        if (config.port > 0 && config.port != 5060)
+            regUri += QStringLiteral(":%1").arg(config.port);
+        if (config.transport == QStringLiteral("tcp"))
+            regUri += QStringLiteral(";transport=tcp");
+        else if (config.transport == QStringLiteral("tls"))
+            regUri += QStringLiteral(";transport=tls");
+        acfg.regConfig.registrarUri = regUri.toStdString();
+
+        if (!config.outboundProxy.isEmpty())
+            acfg.sipConfig.proxies.push_back(config.outboundProxy.toStdString());
+
+        pj::AuthCredInfo cred("digest", "*", config.username.toStdString(), 0, config.password.toStdString());
+        acfg.sipConfig.authCreds.push_back(cred);
+
+        if (config.srtp == QStringLiteral("mandatory"))
+            acfg.mediaConfig.srtpUse = PJMEDIA_SRTP_MANDATORY;
+        else if (config.srtp == QStringLiteral("disabled"))
+            acfg.mediaConfig.srtpUse = PJMEDIA_SRTP_DISABLED;
+        else
+            acfg.mediaConfig.srtpUse = PJMEDIA_SRTP_OPTIONAL;
+
+        acfg.videoConfig.autoShowIncoming = true;
+        acfg.videoConfig.autoTransmitOutgoing = false;
+
+        auto acc = std::make_shared<OmasipAccount>(m_impl.get(), config.id);
+        acc->create(acfg);
+        m_impl->accounts.insert(config.id, acc);
+        emit registrationStateChanged(config.id, QStringLiteral("registering"), QString());
+    } catch (const pj::Error &e) {
+        emit registrationStateChanged(config.id, QStringLiteral("failed"), QString::fromStdString(e.info()));
+    }
+}
+
+void PjsipEngine::unregisterAccount(const QString &accountId) {
+    auto acc = m_impl->accounts.take(accountId);
+    if (acc) {
+        try {
+            acc->setRegistration(false);
+        } catch (const pj::Error &) {
+        }
+    }
+    emit registrationStateChanged(accountId, QStringLiteral("unregistered"), QString());
+}
+
+int PjsipEngine::makeCall(const QString &accountId, const QString &targetUri, bool withVideo) {
+    auto acc = m_impl->accounts.value(accountId);
+    if (!acc)
+        return -1;
+    try {
+        auto call = std::make_shared<OmasipCall>(*acc, m_impl.get(), accountId, QStringLiteral("outgoing"));
+        pj::CallOpParam prm(true);
+        prm.opt.audioCount = 1;
+        prm.opt.videoCount = withVideo ? 1 : 0;
+        call->makeCall(targetUri.toStdString(), prm);
+        const int id = call->getId();
+        m_impl->calls.insert(id, call);
+        m_impl->videoCalls.insert(id, withVideo);
+        emit callStateChanged(m_impl->snapshotCall(*call, accountId, QStringLiteral("outgoing")));
+        return id;
+    } catch (const pj::Error &) {
+        return -1;
+    }
+}
+
+void PjsipEngine::answerCall(int callId, bool withVideo) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    try {
+        pj::CallOpParam prm;
+        prm.statusCode = PJSIP_SC_OK;
+        prm.opt.audioCount = 1;
+        prm.opt.videoCount = withVideo ? 1 : 0;
+        m_impl->videoCalls.insert(callId, withVideo);
+        call->answer(prm);
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::hangupCall(int callId) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    try {
+        pj::CallOpParam prm;
+        call->hangup(prm);
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::setMuted(int callId, bool muted) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    m_impl->mutedCalls.insert(callId, muted);
+    try {
+        const pj::CallInfo ci = call->getInfo();
+        pj::AudDevManager &mgr = m_impl->endpoint.audDevManager();
+        for (unsigned i = 0; i < ci.media.size(); ++i) {
+            if (ci.media[i].type == PJMEDIA_TYPE_AUDIO && ci.media[i].status == PJSUA_CALL_MEDIA_ACTIVE) {
+                pj::AudioMedia audMed = call->getAudioMedia(static_cast<int>(i));
+                if (muted)
+                    mgr.getCaptureDevMedia().stopTransmit(audMed);
+                else
+                    mgr.getCaptureDevMedia().startTransmit(audMed);
+            }
+        }
+    } catch (const pj::Error &) {
+    }
+    emit callStateChanged(m_impl->snapshotCall(*call, call->accountId(), call->direction()));
+}
+
+void PjsipEngine::setHold(int callId, bool hold) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    m_impl->heldCalls.insert(callId, hold);
+    try {
+        pj::CallOpParam prm(true);
+        if (hold)
+            call->setHold(prm);
+        else {
+            prm.opt.flag = PJSUA_CALL_UNHOLD;
+            call->reinvite(prm);
+        }
+    } catch (const pj::Error &) {
+    }
+    emit callStateChanged(m_impl->snapshotCall(*call, call->accountId(), call->direction()));
+}
+
+void PjsipEngine::sendDtmf(int callId, const QString &digits) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    try {
+        call->dialDtmf(digits.toStdString());
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::blindTransfer(int callId, const QString &targetUri) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    try {
+        pj::CallOpParam prm;
+        call->xfer(targetUri.toStdString(), prm);
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::attendedTransfer(int callId, int targetCallId) {
+    auto call = m_impl->calls.value(callId);
+    auto target = m_impl->calls.value(targetCallId);
+    if (!call || !target)
+        return;
+    try {
+        pj::CallOpParam prm;
+        call->xferReplaces(*target, prm);
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::setVideoEnabled(int callId, bool enabled) {
+    auto call = m_impl->calls.value(callId);
+    if (!call)
+        return;
+    m_impl->videoCalls.insert(callId, enabled);
+    try {
+        pj::CallVidSetStreamParam prm;
+        call->vidSetStream(enabled ? PJSUA_CALL_VID_STRM_START_TRANSMIT : PJSUA_CALL_VID_STRM_STOP_TRANSMIT, prm);
+    } catch (const pj::Error &) {
+    }
+    emit callStateChanged(m_impl->snapshotCall(*call, call->accountId(), call->direction()));
+}
+
+void PjsipEngine::sendMessage(const QString &accountId, const QString &targetUri, const QString &body) {
+    auto acc = m_impl->accounts.value(accountId);
+    if (!acc)
+        return;
+    try {
+        pj::BuddyConfig bcfg;
+        bcfg.uri = targetUri.toStdString();
+        bcfg.subscribe = false;
+        pj::Buddy buddy;
+        buddy.create(*acc, bcfg);
+        pj::SendInstantMessageParam prm;
+        prm.content = body.toStdString();
+        buddy.sendInstantMessage(prm);
+    } catch (const pj::Error &e) {
+        emit messageStatusChanged(accountId, targetUri, false, QString::fromStdString(e.info()));
+    }
+}
+
+QList<SipDevice> PjsipEngine::audioInputDevices() const {
+    QList<SipDevice> list;
+    if (!m_impl->initialized)
+        return list;
+    try {
+        const auto devs = m_impl->endpoint.audDevManager().enumDev2();
+        for (size_t i = 0; i < devs.size(); ++i) {
+            if (devs[i].inputCount > 0)
+                list.append({QString::number(i), QString::fromStdString(devs[i].name), true, false, false});
+        }
+    } catch (const pj::Error &) {
+    }
+    return list;
+}
+
+QList<SipDevice> PjsipEngine::audioOutputDevices() const {
+    QList<SipDevice> list;
+    if (!m_impl->initialized)
+        return list;
+    try {
+        const auto devs = m_impl->endpoint.audDevManager().enumDev2();
+        for (size_t i = 0; i < devs.size(); ++i) {
+            if (devs[i].outputCount > 0)
+                list.append({QString::number(i), QString::fromStdString(devs[i].name), false, true, false});
+        }
+    } catch (const pj::Error &) {
+    }
+    return list;
+}
+
+QList<SipDevice> PjsipEngine::videoCaptureDevices() const {
+    QList<SipDevice> list;
+    if (!m_impl->initialized)
+        return list;
+    try {
+        const auto devs = m_impl->endpoint.vidDevManager().enumDev2();
+        for (const auto &dev : devs) {
+            if (dev.dir & PJMEDIA_DIR_CAPTURE)
+                list.append({QString::number(dev.id), QString::fromStdString(dev.name), false, false, true});
+        }
+    } catch (const pj::Error &) {
+    }
+    return list;
+}
+
+void PjsipEngine::setAudioInputDevice(const QString &deviceId) {
+    if (!m_impl->initialized)
+        return;
+    bool ok = false;
+    const int id = deviceId.toInt(&ok);
+    if (!ok)
+        return;
+    m_impl->captureDevId = id;
+    try {
+        m_impl->endpoint.audDevManager().setCaptureDev(id);
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::setAudioOutputDevice(const QString &deviceId) {
+    if (!m_impl->initialized)
+        return;
+    bool ok = false;
+    const int id = deviceId.toInt(&ok);
+    if (!ok)
+        return;
+    m_impl->playbackDevId = id;
+    try {
+        m_impl->endpoint.audDevManager().setPlaybackDev(id);
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::setVideoCaptureDevice(const QString &deviceId) {
+    bool ok = false;
+    const int id = deviceId.toInt(&ok);
+    if (ok)
+        m_impl->videoDevId = id;
+}
+
+void PjsipEngine::refreshDevices() {
+    if (!m_impl->initialized)
+        return;
+    try {
+        m_impl->endpoint.audDevManager().refreshDevs();
+        m_impl->endpoint.vidDevManager().refreshDevs();
+    } catch (const pj::Error &) {
+    }
+    emit devicesChanged();
+}
+
+#else
+
+struct PjsipEngine::Impl {};
+
+PjsipEngine::PjsipEngine(QObject *parent) : SipEngine(parent), m_impl(std::make_unique<Impl>()) {}
+PjsipEngine::~PjsipEngine() = default;
+
+bool PjsipEngine::initialize(QString *error) {
+    if (error)
+        *error = QStringLiteral("libpjproject is not installed; rebuild with pjproject to place live SIP calls.");
+    return false;
+}
+
+void PjsipEngine::shutdown() {}
+bool PjsipEngine::isRealEngine() const { return false; }
+QString PjsipEngine::engineName() const { return QStringLiteral("PJSIP (not linked)"); }
+void PjsipEngine::registerAccount(const SipAccountConfig &) {}
+void PjsipEngine::unregisterAccount(const QString &) {}
+int PjsipEngine::makeCall(const QString &, const QString &, bool) { return -1; }
+void PjsipEngine::answerCall(int, bool) {}
+void PjsipEngine::hangupCall(int) {}
+void PjsipEngine::setMuted(int, bool) {}
+void PjsipEngine::setHold(int, bool) {}
+void PjsipEngine::sendDtmf(int, const QString &) {}
+void PjsipEngine::blindTransfer(int, const QString &) {}
+void PjsipEngine::attendedTransfer(int, int) {}
+void PjsipEngine::setVideoEnabled(int, bool) {}
+void PjsipEngine::sendMessage(const QString &, const QString &, const QString &) {}
+QList<SipDevice> PjsipEngine::audioInputDevices() const { return {}; }
+QList<SipDevice> PjsipEngine::audioOutputDevices() const { return {}; }
+QList<SipDevice> PjsipEngine::videoCaptureDevices() const { return {}; }
+void PjsipEngine::setAudioInputDevice(const QString &) {}
+void PjsipEngine::setAudioOutputDevice(const QString &) {}
+void PjsipEngine::setVideoCaptureDevice(const QString &) {}
+void PjsipEngine::refreshDevices() { emit devicesChanged(); }
+
+#endif

@@ -1,0 +1,15 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="Main.qml">Main.qml</file>
+        <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>
+        <file alias="AccountsDialog.qml">AccountsDialog.qml</file>
+        <file alias="PreferencesDialog.qml">PreferencesDialog.qml</file>
+        <file alias="ContactDialog.qml">ContactDialog.qml</file>
+        <file alias="TransferDialog.qml">TransferDialog.qml</file>
+        <file alias="omasip.svg">../share/omasip.svg</file>
+        <file alias="i18n/en.json">i18n/en.json</file>
+        <file alias="i18n/da.json">i18n/da.json</file>
+        <file alias="i18n/pt-BR.json">i18n/pt-BR.json</file>
+        <file alias="i18n/ar.json">i18n/ar.json</file>
+    </qresource>
+</RCC>

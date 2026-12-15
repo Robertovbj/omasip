@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Omasip
+Comment=SIP softphone for audio, video, and messaging
+Comment[pt_BR]=Softphone SIP para chamadas de áudio, vídeo e mensagens
+Comment[da]=SIP-softphone til lyd-, videoopkald og beskeder
+Comment[ar]=هاتف SIP للمكالمات الصوتية والمرئية والرسائل
+Exec=omasip
+Icon=omasip
+Categories=Network;Telephony;
+Terminal=false
+StartupWMClass=omasip
+MimeType=x-scheme-handler/sip;x-scheme-handler/sips;x-scheme-handler/tel;

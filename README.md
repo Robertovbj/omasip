@@ -1,0 +1,60 @@
+# Omasip
+
+![Omasip main window](docs/screenshot.png)
+
+Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Omarchy](https://omarchy.org) desktop conventions, powered by [PJSIP (`pjsua2`)](https://www.pjsip.org).
+
+## Features
+
+- **Audio & video SIP calls**: dialpad, DTMF (RFC 2833), mute, hold/resume, blind and attended transfers, multi-call switching, and video toggle.
+- **Multiple SIP accounts**: UDP, TCP, and TLS transports, SRTP (`disabled` / `optional` / `mandatory`), outbound proxy, and automatic registration. Passwords are kept in the system keyring (`secret-tool`), never written to disk.
+- **Local SQLite storage**: accent-insensitive search across contacts, call history, and SIP SIMPLE (`MESSAGE`) conversations.
+- **Desktop integration**: live Omarchy theme (dark & light), Hyprland window rounding, live language switching (`en`, `pt-BR`, `da`, `ar` with RTL layout), D-Bus desktop notifications, and StatusNotifierItem tray integration without pulling in `QtWidgets`.
+- **Cross-platform foundation**: clean `SipEngine` C++ abstraction backed by `PjsipEngine` (`libpjproject`) and `FakeSipEngine` for deterministic offscreen testing.
+
+## Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `?` / `F1` | Show keyboard shortcuts |
+| `Ctrl+K` | Focus search |
+| `1` / `2` / `3` | Switch Recents, Contacts, Messages |
+| `Ctrl+N` | New contact |
+| `Ctrl+A` | Manage SIP accounts |
+| `Ctrl+,` | Audio and video devices |
+| `A` | Answer incoming call |
+| `M` | Mute or unmute microphone |
+| `H` | Hold or resume call |
+| `V` | Toggle video |
+| `T` | Transfer active call |
+| `Esc` | Hang up or close dialog |
+| `Ctrl+Q` | Quit Omasip |
+
+## Building
+
+### Arch Linux / Omarchy
+
+```bash
+# Install Qt6 and build tools
+omarchy-pkg-add base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland libsecret
+
+# Optional for live SIP calls (AUR):
+# yay -S pjproject
+
+./bin/build
+./bin/test
+cmake --install build --prefix ~/.local
+```
+
+### Ubuntu 24.04
+
+```bash
+sudo apt install build-essential cmake pkg-config libpjproject-dev \
+  qt6-base-dev qt6-declarative-dev libqt6svg6-dev libsecret-tools
+./bin/build
+./bin/test
+```
+
+### macOS & Windows
+
+CMake discovers `libpjproject` via `pkg-config` (`brew install pjproject` on macOS, or `vcpkg install pjsip` on Windows). When `libpjproject` is not present at build time, Omasip still builds and runs all tests cleanly and shows a banner in the window explaining how to link PJSIP for live calls.
