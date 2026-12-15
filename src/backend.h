@@ -242,6 +242,8 @@ private:
     QString m_selectedAudioInput;
     QString m_selectedAudioOutput;
     QString m_selectedVideoDevice;
+    bool m_userPickedAudioInput = false;
+    bool m_userPickedAudioOutput = false;
     QList<SipCodec> m_codecs;
     QStringList m_sipLogLines;
     bool m_persistSettings = true;

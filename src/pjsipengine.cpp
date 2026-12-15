@@ -94,14 +94,47 @@ struct PjsipEngine::Impl {
     QHash<int, bool> videoCalls;
     QList<SipDevice> pulseInputs;
     QList<SipDevice> pulseOutputs;
+    QString defaultPulseSource;
+    QString defaultPulseSink;
     bool usingPulse = false;
     OmasipLogWriter *logWriter = nullptr; // Owned by pj::Endpoint once registered.
+
+    void sortDefaultFirst(QList<SipDevice> &list, const QString &defaultName) {
+        if (defaultName.isEmpty())
+            return;
+        for (int i = 1; i < list.size(); ++i) {
+            if (list[i].id == defaultName) {
+                list.move(i, 0);
+                break;
+            }
+        }
+    }
 
     void probePulseDevices() {
         const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
         if (pactl.isEmpty())
             return;
         usingPulse = true;
+
+        auto queryDefault = [this, pactl](const QString &cmd, bool isInput) {
+            auto *proc = new QProcess(owner);
+            QObject::connect(proc, &QProcess::finished, owner,
+                             [this, proc, isInput](int code, QProcess::ExitStatus status) {
+                                 const QString name = QString::fromUtf8(proc->readAllStandardOutput()).trimmed();
+                                 proc->deleteLater();
+                                 if (status != QProcess::NormalExit || code != 0 || name.isEmpty())
+                                     return;
+                                 if (isInput) {
+                                     defaultPulseSource = name;
+                                     sortDefaultFirst(pulseInputs, defaultPulseSource);
+                                 } else {
+                                     defaultPulseSink = name;
+                                     sortDefaultFirst(pulseOutputs, defaultPulseSink);
+                                 }
+                                 emit owner->devicesChanged();
+                             });
+            proc->start(pactl, {cmd});
+        };
 
         auto runPactl = [this, pactl](const QString &kind, bool isInput) {
             auto *proc = new QProcess(owner);
@@ -126,15 +159,20 @@ struct PjsipEngine::Impl {
                                      const QString desc = obj.value(QStringLiteral("description")).toString();
                                      found.append({name, desc.isEmpty() ? name : desc, isInput, !isInput, false});
                                  }
-                                 if (isInput)
+                                 if (isInput) {
+                                     sortDefaultFirst(found, defaultPulseSource);
                                      pulseInputs = found;
-                                 else
+                                 } else {
+                                     sortDefaultFirst(found, defaultPulseSink);
                                      pulseOutputs = found;
+                                 }
                                  emit owner->devicesChanged();
                              });
             proc->start(pactl, {QStringLiteral("--format=json"), QStringLiteral("list"), kind});
         };
 
+        queryDefault(QStringLiteral("get-default-source"), true);
+        queryDefault(QStringLiteral("get-default-sink"), false);
         runPactl(QStringLiteral("sources"), true);
         runPactl(QStringLiteral("sinks"), false);
     }

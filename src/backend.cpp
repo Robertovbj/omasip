@@ -186,13 +186,13 @@ void Backend::wireEngine() {
 
     connect(m_engine.get(), &SipEngine::devicesChanged, this, [this] {
         const auto ins = m_engine->audioInputDevices();
-        if (m_selectedAudioInput.isEmpty() && !ins.isEmpty())
+        if (!ins.isEmpty() && (!m_userPickedAudioInput || m_selectedAudioInput.isEmpty()))
             m_selectedAudioInput = ins.first().id;
         const auto outs = m_engine->audioOutputDevices();
-        if (m_selectedAudioOutput.isEmpty() && !outs.isEmpty())
+        if (!outs.isEmpty() && (!m_userPickedAudioOutput || m_selectedAudioOutput.isEmpty()))
             m_selectedAudioOutput = outs.first().id;
         const auto vids = m_engine->videoCaptureDevices();
-        if (m_selectedVideoDevice.isEmpty() && !vids.isEmpty())
+        if (!vids.isEmpty() && m_selectedVideoDevice.isEmpty())
             m_selectedVideoDevice = vids.first().id;
         emit devicesChanged();
     });
@@ -647,12 +647,14 @@ void Backend::clearConversation(const QString &peerUri) {
 }
 
 void Backend::setAudioInput(const QString &deviceId) {
+    m_userPickedAudioInput = true;
     m_selectedAudioInput = deviceId;
     m_engine->setAudioInputDevice(deviceId);
     emit devicesChanged();
 }
 
 void Backend::setAudioOutput(const QString &deviceId) {
+    m_userPickedAudioOutput = true;
     m_selectedAudioOutput = deviceId;
     m_engine->setAudioOutputDevice(deviceId);
     emit devicesChanged();
