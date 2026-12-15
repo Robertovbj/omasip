@@ -124,6 +124,13 @@ ColumnLayout {
             focus: true
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
+            property int highlightedIndex: 0
+
+            onOpened: {
+                highlightedIndex = Math.max(0, Math.min(root.currentIndex, Math.max(0, root.options.length - 1)))
+                optionList.forceActiveFocus()
+            }
+
             background: Rectangle {
                 color: theme.background
                 border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
@@ -137,13 +144,54 @@ ColumnLayout {
                 implicitHeight: Math.min(240, contentHeight)
                 clip: true
                 spacing: 2
+                focus: true
                 model: root.options
+
+                Keys.onUpPressed: event => {
+                    if (root.options.length > 0) {
+                        dropdown.highlightedIndex = (dropdown.highlightedIndex - 1 + root.options.length) % root.options.length
+                        positionViewAtIndex(dropdown.highlightedIndex, ListView.Contain)
+                        event.accepted = true
+                    }
+                }
+                Keys.onDownPressed: event => {
+                    if (root.options.length > 0) {
+                        dropdown.highlightedIndex = (dropdown.highlightedIndex + 1) % root.options.length
+                        positionViewAtIndex(dropdown.highlightedIndex, ListView.Contain)
+                        event.accepted = true
+                    }
+                }
+                Keys.onReturnPressed: event => {
+                    if (dropdown.highlightedIndex >= 0 && dropdown.highlightedIndex < root.options.length) {
+                        root.currentIndex = dropdown.highlightedIndex
+                        root.activated(dropdown.highlightedIndex)
+                        dropdown.close()
+                        event.accepted = true
+                    }
+                }
+                Keys.onEnterPressed: event => {
+                    if (dropdown.highlightedIndex >= 0 && dropdown.highlightedIndex < root.options.length) {
+                        root.currentIndex = dropdown.highlightedIndex
+                        root.activated(dropdown.highlightedIndex)
+                        dropdown.close()
+                        event.accepted = true
+                    }
+                }
+                Keys.onSpacePressed: event => {
+                    if (dropdown.highlightedIndex >= 0 && dropdown.highlightedIndex < root.options.length) {
+                        root.currentIndex = dropdown.highlightedIndex
+                        root.activated(dropdown.highlightedIndex)
+                        dropdown.close()
+                        event.accepted = true
+                    }
+                }
 
                 delegate: AbstractButton {
                     id: optBtn
                     required property int index
                     required property var modelData
                     readonly property bool selected: index === root.currentIndex
+                    readonly property bool highlighted: index === dropdown.highlightedIndex
 
                     width: optionList.width
                     height: 34
@@ -153,7 +201,10 @@ ColumnLayout {
                     leftInset: 0
                     rightInset: 0
 
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: if (hovered) dropdown.highlightedIndex = optBtn.index
+                    }
 
                     onClicked: {
                         root.currentIndex = index
@@ -190,11 +241,13 @@ ColumnLayout {
                         radius: Math.min(4, theme.radius + 1)
                         color: optBtn.down
                             ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
-                            : optBtn.hovered
+                            : (optBtn.hovered || optBtn.highlighted)
                                 ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
                                 : optBtn.selected
                                     ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.10)
                                     : "transparent"
+                        border.color: optBtn.highlighted ? theme.accent : "transparent"
+                        border.width: optBtn.highlighted ? 1 : 0
 
                         Behavior on color { ColorAnimation { duration: 100 } }
                     }

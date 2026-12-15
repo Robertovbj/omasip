@@ -17,18 +17,20 @@ Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Oma
 | Key | Action |
 | --- | --- |
 | `?` / `F1` | Show keyboard shortcuts |
-| `F` | Click any control (Vimium hints) |
+| `F` | Click any control (Vimium hints, works inside dialogs too) |
+| `0-9`, `*`, `#` | Dial digits or send DTMF |
 | `Ctrl+K` | Focus search |
-| `1` / `2` / `3` | Switch Recents, Contacts, Messages |
+| `Alt+1` / `Alt+2` / `Alt+3` | Switch Recents, Contacts, Messages |
 | `Ctrl+N` | New contact |
 | `Ctrl+A` | Manage SIP accounts |
-| `Ctrl+,` | Audio and video devices |
+| `Ctrl+O` | Audio, video and codecs |
 | `A` | Answer incoming call |
+| `D` | Decline incoming call |
 | `M` | Mute or unmute microphone |
-| `H` | Hold or resume call |
+| `P` | Pause or resume call |
 | `V` | Toggle video |
 | `T` | Transfer active call |
-| `Esc` | Hang up or close dialog |
+| `Esc` | Leave input, hang up, or close dialog |
 | `Ctrl+Q` | Quit Omasip |
 
 ## Building

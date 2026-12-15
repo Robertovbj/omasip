@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Popup {
     id: root
     anchors.centerIn: Overlay.overlay
+    width: 440
     modal: true
     focus: true
     padding: 24
@@ -18,6 +19,19 @@ Popup {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
+    readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
+
+    readonly property var filteredContacts: {
+        const needle = targetField.text.trim().toLowerCase()
+        const all = backend.contacts || []
+        if (needle === "")
+            return all
+        return all.filter(c =>
+            (c.name || "").toLowerCase().includes(needle)
+            || (c.uri || "").toLowerCase().includes(needle)
+            || (c.extension || "").toLowerCase().includes(needle)
+        )
+    }
 
     onOpened: {
         targetField.text = ""
@@ -36,7 +50,6 @@ Popup {
     }
 
     contentItem: ColumnLayout {
-        implicitWidth: 380
         spacing: 14
         LayoutMirroring.enabled: root.rightToLeft
         LayoutMirroring.childrenInherit: true
@@ -78,6 +91,98 @@ Popup {
                     backend.blindTransfer(text)
                     root.close()
                 }
+            }
+        }
+
+        // Contacts quick-pick list filtered by what is typed above
+        ListView {
+            id: transferContactsList
+            objectName: "transferContactsList"
+            visible: backend.contacts.length > 0
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.min(200, Math.max(48, count * 50))
+            clip: true
+            spacing: 4
+            model: root.filteredContacts
+
+            delegate: AbstractButton {
+                id: contactRow
+                required property var modelData
+                width: transferContactsList.width
+                height: 46
+                padding: 0
+                topInset: 0
+                bottomInset: 0
+                leftInset: 0
+                rightInset: 0
+                focusPolicy: Qt.TabFocus
+
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                onClicked: {
+                    backend.blindTransfer(modelData.uri)
+                    root.close()
+                }
+
+                contentItem: RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 10
+
+                    AppIcon {
+                        visible: Boolean(contactRow.modelData.favorite)
+                        Layout.preferredWidth: 14
+                        Layout.preferredHeight: 14
+                        name: "star"
+                        color: theme.accent
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Label {
+                            text: contactRow.modelData.name
+                            font.weight: Font.Medium
+                            font.pixelSize: 13
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                        Label {
+                            text: contactRow.modelData.extension !== "" ? contactRow.modelData.extension : contactRow.modelData.uri
+                            font.pixelSize: 11
+                            color: root.mutedText
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    AppIcon {
+                        Layout.preferredWidth: 15
+                        Layout.preferredHeight: 15
+                        name: "transfer"
+                        color: root.mutedText
+                    }
+                }
+
+                background: Rectangle {
+                    radius: Math.min(6, theme.radius + 2)
+                    color: contactRow.down
+                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                        : contactRow.hovered
+                            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                            : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
+                    border.color: contactRow.visualFocus ? theme.accent : root.hairline
+                    border.width: contactRow.visualFocus ? 1.5 : 1
+                }
+            }
+
+            Label {
+                anchors.centerIn: parent
+                visible: transferContactsList.count === 0
+                text: qsTr("No matching contacts")
+                font.pixelSize: 12
+                color: root.mutedText
             }
         }
 

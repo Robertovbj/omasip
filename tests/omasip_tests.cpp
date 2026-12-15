@@ -549,7 +549,12 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!hints->isVisible());
 
-        // Simulate incoming call, verify banner appears, answer with 'A', mute with 'M', hang up with Escape.
+        // Simulate incoming call, decline with 'D', then another incoming call: answer with 'A', mute 'M', pause 'P', hang up Esc.
+        fakePtr->simulateIncomingCall(accId, "sip:2001@pbx.local", "Carlos", false);
+        QTRY_VERIFY(backend.incomingRinging());
+        QTest::keyClick(window, Qt::Key_D);
+        QTRY_VERIFY(!backend.incomingRinging());
+
         fakePtr->simulateIncomingCall(accId, "sip:2000@pbx.local", "Maria", false);
         auto *banner = item(window->contentItem(), "incomingBanner");
         QVERIFY(banner);
@@ -559,8 +564,16 @@ private slots:
         QTRY_VERIFY(backend.inCall());
         QTest::keyClick(window, Qt::Key_M);
         QTRY_VERIFY(backend.callMuted());
+        QTest::keyClick(window, Qt::Key_P);
+        QTRY_VERIFY(backend.callOnHold());
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!backend.inCall());
+
+        // Remote 403 rejection on outgoing call maps cleanly to "call_declined".
+        backend.dial("1022", false);
+        QVERIFY(backend.inCall());
+        fakePtr->simulateRemoteHangup(backend.callId(), QStringLiteral("403 Forbidden"));
+        QCOMPARE(backend.statusMessage(), QStringLiteral("call_declined"));
 
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);

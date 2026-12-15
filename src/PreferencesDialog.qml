@@ -22,6 +22,12 @@ Popup {
     // 0 = Devices, 1 = Codecs, 2 = SIP Log
     property int currentTab: 0
 
+    onOpened: prefsTabs.forceActiveFocus()
+
+    Shortcut { sequence: "Alt+1"; enabled: root.opened; onActivated: root.currentTab = 0 }
+    Shortcut { sequence: "Alt+2"; enabled: root.opened; onActivated: root.currentTab = 1 }
+    Shortcut { sequence: "Alt+3"; enabled: root.opened; onActivated: root.currentTab = 2 }
+
     function indexForId(list, id) {
         for (let i = 0; i < list.length; ++i) {
             if (list[i].id === id)
@@ -70,6 +76,7 @@ Popup {
         }
 
         AppSegmented {
+            id: prefsTabs
             Layout.fillWidth: true
             options: [qsTr("Devices"), qsTr("Codecs"), qsTr("SIP Log")]
             currentIndex: root.currentTab

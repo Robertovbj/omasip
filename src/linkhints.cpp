@@ -32,8 +32,9 @@ bool clickable(const QQuickItem *item) {
     return false;
 }
 
-void collect(QQuickItem *item, QQuickItem *root, QRectF clip, QVariantList &found) {
-    if (!item->isVisible() || !item->isEnabled() || item->opacity() <= 0 || item->inherits("QQuickOverlay")
+void collect(QQuickItem *item, QQuickItem *root, QRectF clip, QVariantList &found, bool skipOverlay) {
+    if (!item->isVisible() || !item->isEnabled() || item->opacity() <= 0
+        || (skipOverlay && item->inherits("QQuickOverlay"))
         || item->objectName() == QLatin1String("hintLayer"))
         return;
 
@@ -48,7 +49,28 @@ void collect(QQuickItem *item, QQuickItem *root, QRectF clip, QVariantList &foun
         clip &= rect;
     const QList<QQuickItem *> children = item->childItems();
     for (QQuickItem *child : children)
-        collect(child, root, clip, found);
+        collect(child, root, clip, found, skipOverlay);
+}
+
+// Finds the topmost visible popup content item inside QQuickOverlay (if any),
+// so Vimium hints target the active modal rather than dimmed controls behind it.
+QQuickItem *topmostPopupRoot(QQuickItem *root) {
+    for (QQuickItem *child : root->childItems()) {
+        if (!child->inherits("QQuickOverlay") || !child->isVisible())
+            continue;
+        const QList<QQuickItem *> overlayChildren = child->childItems();
+        for (qsizetype i = overlayChildren.size() - 1; i >= 0; --i) {
+            QQuickItem *popupItem = overlayChildren[i];
+            if (!popupItem->isVisible() || popupItem->opacity() <= 0
+                || popupItem->objectName() == QLatin1String("hintLayer"))
+                continue;
+            // Skip plain modal scrim rectangles (they have no child items).
+            if (popupItem->childItems().isEmpty())
+                continue;
+            return popupItem;
+        }
+    }
+    return nullptr;
 }
 
 } // namespace
@@ -72,7 +94,13 @@ QVariantList LinkHints::targets(QQuickWindow *window) const {
     if (!window)
         return found;
     QQuickItem *root = window->contentItem();
-    collect(root, root, QRectF(QPointF(0, 0), window->size()), found);
+    const QRectF bounds(QPointF(0, 0), window->size());
+    if (QQuickItem *popup = topmostPopupRoot(root)) {
+        collect(popup, root, bounds, found, false);
+        if (!found.isEmpty())
+            return found;
+    }
+    collect(root, root, bounds, found, true);
     return found;
 }
 

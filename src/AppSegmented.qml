@@ -14,8 +14,24 @@ Rectangle {
     implicitHeight: 34
     radius: Math.min(6, theme.radius + 2)
     color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.05 : 0.06)
-    border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.10 : 0.10)
-    border.width: 1
+    border.color: activeFocus ? theme.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.10 : 0.10)
+    border.width: activeFocus ? 1.5 : 1
+    activeFocusOnTab: true
+
+    Keys.onLeftPressed: event => {
+        if (options.length > 0) {
+            currentIndex = (currentIndex - 1 + options.length) % options.length
+            picked(currentIndex)
+            event.accepted = true
+        }
+    }
+    Keys.onRightPressed: event => {
+        if (options.length > 0) {
+            currentIndex = (currentIndex + 1) % options.length
+            picked(currentIndex)
+            event.accepted = true
+        }
+    }
 
     Row {
         anchors.fill: parent

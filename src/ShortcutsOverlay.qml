@@ -73,17 +73,19 @@ Popup {
                 model: [
                     { key: "?", label: qsTr("Show keyboard shortcuts") },
                     { key: "F", label: qsTr("Click any control (Vimium hints)") },
+                    { key: "0-9 * #", label: qsTr("Dial digits or send DTMF") },
                     { key: "Ctrl+K", label: qsTr("Focus search") },
-                    { key: "1 / 2 / 3", label: qsTr("Switch Recents, Contacts, Messages") },
+                    { key: "Alt+1 / 2 / 3", label: qsTr("Switch Recents, Contacts, Messages") },
                     { key: "Ctrl+N", label: qsTr("New contact") },
                     { key: "Ctrl+A", label: qsTr("Manage SIP accounts") },
-                    { key: "Ctrl+,", label: qsTr("Audio and video devices") },
+                    { key: "Ctrl+O", label: qsTr("Audio, video and codecs") },
                     { key: "A", label: qsTr("Answer incoming call") },
+                    { key: "D", label: qsTr("Decline incoming call") },
                     { key: "M", label: qsTr("Mute or unmute microphone") },
-                    { key: "H", label: qsTr("Hold or resume call") },
+                    { key: "P", label: qsTr("Pause or resume call") },
                     { key: "V", label: qsTr("Toggle video") },
                     { key: "T", label: qsTr("Transfer active call") },
-                    { key: "Esc", label: qsTr("Hang up or close dialog") },
+                    { key: "Esc", label: qsTr("Leave input, hang up, or close") },
                     { key: "Ctrl+Q", label: qsTr("Quit Omasip") }
                 ]
                 delegate: RowLayout {

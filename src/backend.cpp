@@ -116,7 +116,22 @@ void Backend::wireEngine() {
             reloadHistory();
 
             if (!connected && call.direction == QStringLiteral("outgoing") && !call.statusReason.isEmpty()) {
-                m_statusMessage = call.statusReason;
+                // Map common PBX rejection codes to clean keys that QML translates
+                // live (Asterisk/FreePBX often returns 403 Forbidden when the callee
+                // declines or has DND enabled).
+                const QString reason = call.statusReason;
+                if (reason.startsWith(QStringLiteral("603 ")) || reason.startsWith(QStringLiteral("403 ")))
+                    m_statusMessage = QStringLiteral("call_declined");
+                else if (reason.startsWith(QStringLiteral("486 ")) || reason.startsWith(QStringLiteral("600 ")))
+                    m_statusMessage = QStringLiteral("call_busy");
+                else if (reason.startsWith(QStringLiteral("480 ")))
+                    m_statusMessage = QStringLiteral("call_unavailable");
+                else if (reason.startsWith(QStringLiteral("404 ")))
+                    m_statusMessage = QStringLiteral("call_not_found");
+                else if (reason.startsWith(QStringLiteral("408 ")))
+                    m_statusMessage = QStringLiteral("call_timeout");
+                else if (!reason.startsWith(QStringLiteral("487 "))) // 487 = we canceled it ourselves
+                    m_statusMessage = reason;
                 emit statusChanged();
             }
 

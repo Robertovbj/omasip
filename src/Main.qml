@@ -37,15 +37,36 @@ ApplicationWindow {
     readonly property color statusYellow: theme.colors.yellow || "#FFC107"
     readonly property color statusRed: theme.colors.red || "#E53935"
 
+    readonly property bool textInputFocused: activeFocusItem !== null && activeFocusItem.visible
+                                             && (activeFocusItem instanceof TextInput
+                                                 || activeFocusItem instanceof TextEdit)
     readonly property bool dialogOpen: shortcutsOverlay.opened || accountsDialog.opened
                                        || preferencesDialog.opened || contactDialog.opened
                                        || transferDialog.opened || confirmClearHistoryDialog.opened
                                        || statusMenu.opened
-    readonly property bool typing: dialogOpen
-                                   || hintLayer.visible
-                                   || searchField.activeFocus
-                                   || dialField.activeFocus
-                                   || chatInput.activeFocus
+    readonly property bool typing: dialogOpen || hintLayer.visible || textInputFocused
+
+    Connections {
+        target: backend
+        function onCallChanged() {
+            if (backend.inCall)
+                win.contentItem.forceActiveFocus()
+        }
+    }
+
+    function friendlyStatusMessage(msg) {
+        if (msg === "call_declined")
+            return qsTr("Call declined")
+        if (msg === "call_busy")
+            return qsTr("Line busy")
+        if (msg === "call_unavailable")
+            return qsTr("Extension unavailable")
+        if (msg === "call_not_found")
+            return qsTr("Extension not found")
+        if (msg === "call_timeout")
+            return qsTr("Call timed out")
+        return msg
+    }
 
     function accountStatusLabel(state) {
         if (state === "registered")
@@ -89,23 +110,45 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+K"; onActivated: searchField.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+N"; onActivated: contactDialog.openNew("") }
     Shortcut { sequence: "Ctrl+A"; onActivated: accountsDialog.open() }
-    Shortcut { sequence: "Ctrl+,"; onActivated: preferencesDialog.open() }
+    Shortcut { sequence: "Ctrl+O"; onActivated: preferencesDialog.open() }
     Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
-    Shortcut { sequence: "1"; enabled: !win.typing && !backend.inCall; onActivated: win.sidebarTab = 0 }
-    Shortcut { sequence: "2"; enabled: !win.typing && !backend.inCall; onActivated: win.sidebarTab = 1 }
-    Shortcut { sequence: "3"; enabled: !win.typing && !backend.inCall; onActivated: win.sidebarTab = 2 }
-    Shortcut { sequence: "F"; enabled: !win.typing; onActivated: hintLayer.start() }
+    Shortcut { sequence: "Alt+1"; enabled: !win.dialogOpen; onActivated: win.sidebarTab = 0 }
+    Shortcut { sequence: "Alt+2"; enabled: !win.dialogOpen; onActivated: win.sidebarTab = 1 }
+    Shortcut { sequence: "Alt+3"; enabled: !win.dialogOpen; onActivated: win.sidebarTab = 2 }
+    Shortcut { sequence: "F"; enabled: !win.textInputFocused && !hintLayer.visible; onActivated: hintLayer.start() }
+
+    // Dialer digits work directly in normal mode (and send DTMF during a call).
+    Shortcut { sequence: "0"; enabled: !win.typing; onActivated: backend.appendDigit("0") }
+    Shortcut { sequence: "1"; enabled: !win.typing; onActivated: backend.appendDigit("1") }
+    Shortcut { sequence: "2"; enabled: !win.typing; onActivated: backend.appendDigit("2") }
+    Shortcut { sequence: "3"; enabled: !win.typing; onActivated: backend.appendDigit("3") }
+    Shortcut { sequence: "4"; enabled: !win.typing; onActivated: backend.appendDigit("4") }
+    Shortcut { sequence: "5"; enabled: !win.typing; onActivated: backend.appendDigit("5") }
+    Shortcut { sequence: "6"; enabled: !win.typing; onActivated: backend.appendDigit("6") }
+    Shortcut { sequence: "7"; enabled: !win.typing; onActivated: backend.appendDigit("7") }
+    Shortcut { sequence: "8"; enabled: !win.typing; onActivated: backend.appendDigit("8") }
+    Shortcut { sequence: "9"; enabled: !win.typing; onActivated: backend.appendDigit("9") }
+    Shortcut { sequence: "*"; enabled: !win.typing; onActivated: backend.appendDigit("*") }
+    Shortcut { sequence: "#"; enabled: !win.typing; onActivated: backend.appendDigit("#") }
+    Shortcut { sequence: "Backspace"; enabled: !win.typing && !backend.inCall; onActivated: backend.backspaceDial() }
+    Shortcut {
+        sequences: [StandardKey.InsertParagraphSeparator, "Return", "Enter"]
+        enabled: !win.typing && !backend.inCall && backend.dialText.trim() !== ""
+        onActivated: backend.dial(backend.dialText, false)
+    }
+
     Shortcut { sequence: "A"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.answerIncoming(false) }
+    Shortcut { sequence: "D"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.declineIncoming() }
     Shortcut { sequence: "M"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleMute() }
-    Shortcut { sequence: "H"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleHold() }
+    Shortcut { sequence: "P"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleHold() }
     Shortcut { sequence: "V"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleVideo() }
     Shortcut { sequence: "T"; enabled: !win.typing && backend.inCall; onActivated: transferDialog.open() }
     Shortcut {
         sequence: "Escape"
         enabled: !win.dialogOpen && !hintLayer.visible
         onActivated: {
-            if (searchField.activeFocus || dialField.activeFocus || chatInput.activeFocus) {
+            if (win.textInputFocused) {
                 win.contentItem.forceActiveFocus()
             } else if (backend.incomingRinging) {
                 backend.declineIncoming()
@@ -257,7 +300,7 @@ ApplicationWindow {
                         color: win.statusRed
                     }
                     Label {
-                        text: backend.statusMessage
+                        text: win.friendlyStatusMessage(backend.statusMessage)
                         font.pixelSize: 12
                         color: theme.foreground
                         elide: Text.ElideRight
@@ -375,7 +418,7 @@ ApplicationWindow {
                                     }
                                 }
 
-                                // Status switcher dropdown (Available / Offline)
+                                // Status switcher dropdown (Available / Offline) with full keyboard nav
                                 Popup {
                                     id: statusMenu
                                     objectName: "statusMenu"
@@ -385,6 +428,22 @@ ApplicationWindow {
                                     focus: true
                                     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
+                                    property int highlightedIndex: 0
+
+                                    function commitStatus(idx) {
+                                        if (idx === 0)
+                                            backend.registerAccount(backend.activeAccountId)
+                                        else
+                                            backend.unregisterAccount(backend.activeAccountId)
+                                        statusMenu.close()
+                                    }
+
+                                    onOpened: {
+                                        highlightedIndex = (backend.activeAccountState === "registered"
+                                                            || backend.activeAccountState === "registering") ? 0 : 1
+                                        statusMenuCol.forceActiveFocus()
+                                    }
+
                                     background: Rectangle {
                                         color: theme.background
                                         border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
@@ -393,9 +452,32 @@ ApplicationWindow {
                                     }
 
                                     contentItem: ColumnLayout {
+                                        id: statusMenuCol
                                         spacing: 2
+                                        focus: true
                                         LayoutMirroring.enabled: win.rightToLeft
                                         LayoutMirroring.childrenInherit: true
+
+                                        Keys.onUpPressed: event => {
+                                            statusMenu.highlightedIndex = (statusMenu.highlightedIndex + 1) % 2
+                                            event.accepted = true
+                                        }
+                                        Keys.onDownPressed: event => {
+                                            statusMenu.highlightedIndex = (statusMenu.highlightedIndex + 1) % 2
+                                            event.accepted = true
+                                        }
+                                        Keys.onReturnPressed: event => {
+                                            statusMenu.commitStatus(statusMenu.highlightedIndex)
+                                            event.accepted = true
+                                        }
+                                        Keys.onEnterPressed: event => {
+                                            statusMenu.commitStatus(statusMenu.highlightedIndex)
+                                            event.accepted = true
+                                        }
+                                        Keys.onSpacePressed: event => {
+                                            statusMenu.commitStatus(statusMenu.highlightedIndex)
+                                            event.accepted = true
+                                        }
 
                                         Repeater {
                                             model: [
@@ -404,10 +486,12 @@ ApplicationWindow {
                                             ]
                                             delegate: AbstractButton {
                                                 id: statusOpt
+                                                required property int index
                                                 required property var modelData
                                                 readonly property bool isSelected: modelData.online
                                                     ? (backend.activeAccountState === "registered" || backend.activeAccountState === "registering")
                                                     : (backend.activeAccountState === "unregistered" || backend.activeAccountState === "failed")
+                                                readonly property bool isHighlighted: statusMenu.highlightedIndex === index
 
                                                 Layout.fillWidth: true
                                                 implicitHeight: 34
@@ -417,15 +501,12 @@ ApplicationWindow {
                                                 leftInset: 0
                                                 rightInset: 0
 
-                                                HoverHandler { cursorShape: Qt.PointingHandCursor }
-
-                                                onClicked: {
-                                                    if (modelData.online)
-                                                        backend.registerAccount(backend.activeAccountId)
-                                                    else
-                                                        backend.unregisterAccount(backend.activeAccountId)
-                                                    statusMenu.close()
+                                                HoverHandler {
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onHoveredChanged: if (hovered) statusMenu.highlightedIndex = statusOpt.index
                                                 }
+
+                                                onClicked: statusMenu.commitStatus(statusOpt.index)
 
                                                 contentItem: RowLayout {
                                                     anchors.fill: parent
@@ -460,9 +541,11 @@ ApplicationWindow {
                                                     radius: Math.min(4, theme.radius + 1)
                                                     color: statusOpt.down
                                                         ? win.surfacePressed
-                                                        : statusOpt.hovered
+                                                        : (statusOpt.hovered || statusOpt.isHighlighted)
                                                             ? win.surfaceHover
                                                             : "transparent"
+                                                    border.color: statusOpt.isHighlighted ? theme.accent : "transparent"
+                                                    border.width: statusOpt.isHighlighted ? 1 : 0
                                                 }
                                             }
                                         }
@@ -1496,6 +1579,7 @@ ApplicationWindow {
     HintLayer {
         id: hintLayer
         hostWindow: win
-        parent: win.contentItem
+        parent: Overlay.overlay
+        z: 2000
     }
 }
