@@ -1,19 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds PJSIP (pjproject) locally into build/pjsip as static -fPIC libraries
-# so Omasip links real SIP/RTP/SRTP/audio/video support into a single binary.
+# Builds bcg729 (Belledonne Communications G.729) and PJSIP (pjproject) locally
+# into build/pjsip as static -fPIC libraries so Omasip links full SIP/RTP/SRTP/
+# G.729/audio/video support into a single self-contained binary.
 VERSION="${PJSIP_VERSION:-2.15.1}"
+BCG729_VERSION="${BCG729_VERSION:-1.1.1}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC_DIR="$ROOT/build/pjproject-$VERSION"
+BCG_DIR="$ROOT/build/bcg729-$BCG729_VERSION"
 PREFIX="$ROOT/build/pjsip"
 
-if [[ -f "$PREFIX/lib/pkgconfig/libpjproject.pc" ]]; then
-    echo "PJSIP already built in $PREFIX"
+if [[ -f "$PREFIX/lib/pkgconfig/libpjproject.pc" ]] && grep -q "bcg729" "$PREFIX/lib/pkgconfig/libpjproject.pc"; then
+    echo "PJSIP + G.729 (bcg729) already built in $PREFIX"
     exit 0
 fi
 
 mkdir -p "$ROOT/build"
+
+# 1. Build static bcg729 (G.729 Annex A/B) into $PREFIX
+if [[ ! -f "$PREFIX/lib/libbcg729.a" ]]; then
+    BCG_TAR="$ROOT/build/bcg729-$BCG729_VERSION.tar.gz"
+    if [[ ! -f "$BCG_TAR" ]]; then
+        echo "Downloading bcg729 $BCG729_VERSION..."
+        curl -fsSL "https://github.com/BelledonneCommunications/bcg729/archive/refs/tags/$BCG729_VERSION.tar.gz" -o "$BCG_TAR"
+    fi
+    if [[ ! -d "$BCG_DIR" ]]; then
+        tar -xzf "$BCG_TAR" -C "$ROOT/build"
+    fi
+    cmake -S "$BCG_DIR" -B "$BCG_DIR/build" \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DENABLE_SHARED=OFF \
+        -DENABLE_STATIC=ON \
+        -DENABLE_TESTS=OFF
+    cmake --build "$BCG_DIR/build" -j"$(nproc)"
+    cmake --install "$BCG_DIR/build"
+fi
+
+# 2. Build static pjproject with --with-bcg729=$PREFIX
 TARBALL="$ROOT/build/pjproject-$VERSION.tar.gz"
 if [[ ! -f "$TARBALL" ]]; then
     echo "Downloading pjproject $VERSION..."
@@ -37,11 +65,16 @@ cat > pjlib/include/pj/config_site.h <<'EOF'
 #define PJ_HAS_IPV6 1
 #define PJMEDIA_HAS_VIDEO 1
 #define PJSUA_HAS_VIDEO 1
+#define PJMEDIA_HAS_BCG729 1
 EOF
 
-CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC" ./configure \
+CFLAGS="-O2 -fPIC -I$PREFIX/include" \
+CXXFLAGS="-O2 -fPIC -I$PREFIX/include" \
+LDFLAGS="-L$PREFIX/lib" \
+./configure \
     --prefix="$PREFIX" \
     --disable-shared \
+    --with-bcg729="$PREFIX" \
     --disable-openh264 \
     --disable-vpx \
     --disable-libwebrtc \
@@ -51,4 +84,10 @@ CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC" ./configure \
 make dep -j"$(nproc)"
 make -j"$(nproc)"
 make install
-echo "Built PJSIP $VERSION into $PREFIX"
+
+# Ensure -lbcg729 is in Libs.private for static linking via pkg-config.
+if ! grep -q -- "-lbcg729" "$PREFIX/lib/pkgconfig/libpjproject.pc"; then
+    sed -i 's/^Libs.private:/Libs.private: -lbcg729/' "$PREFIX/lib/pkgconfig/libpjproject.pc"
+fi
+
+echo "Built PJSIP $VERSION with bundled G.729 (bcg729 $BCG729_VERSION) into $PREFIX"
