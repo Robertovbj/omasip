@@ -1,5 +1,6 @@
 #include "backend.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QSettings>
 #include <QStandardPaths>
@@ -48,6 +49,8 @@ void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, con
         m_outputVolume = qBound(0.0, settings.value(QStringLiteral("audio/outputVolume"), 1.0).toDouble(), 1.5);
         m_ringtoneVolume = qBound(0.0, settings.value(QStringLiteral("audio/ringtoneVolume"), 0.8).toDouble(), 1.0);
         m_noiseSuppression = qBound(0, settings.value(QStringLiteral("audio/noiseSuppression"), 50).toInt(), 100);
+        m_notificationsEnabled = settings.value(QStringLiteral("notifications/enabled"), true).toBool();
+        m_raiseOnIncomingCall = settings.value(QStringLiteral("notifications/raiseOnCall"), true).toBool();
 
         m_notifier = std::make_unique<Notifier>(this);
         connect(m_notifier.get(), &Notifier::activated, this, [this](const QString &key) {
@@ -116,11 +119,12 @@ void Backend::wireEngine() {
         emit callChanged();
         updateTray();
 
-        if (m_notifier) {
+        if (m_notifier && m_notificationsEnabled) {
             m_notifier->notify(QStringLiteral("call:%1").arg(call.callId), tr("Incoming call"),
                                call.remoteName, true);
         }
-        emit raiseWindowRequested();
+        if (m_raiseOnIncomingCall)
+            emit raiseWindowRequested();
     });
 
     connect(m_engine.get(), &SipEngine::callStateChanged, this, [this](SipCallInfo call) {
@@ -215,7 +219,7 @@ void Backend::wireEngine() {
                 reloadConversations();
                 if (Database::normalizeUri(m_currentChatUri) == cleanUri)
                     reloadCurrentMessages();
-                if (m_notifier) {
+                if (m_notifier && m_notificationsEnabled) {
                     m_notifier->notify(QStringLiteral("chat:%1").arg(cleanUri), displayName, body, false);
                 }
             });
@@ -829,6 +833,33 @@ void Backend::setCloseAction(const QString &action) {
         settings.setValue(QStringLiteral("window/closeAction"), m_closeAction);
     }
     emit closeActionChanged();
+}
+
+void Backend::setNotificationsEnabled(bool enabled) {
+    if (m_notificationsEnabled == enabled)
+        return;
+    m_notificationsEnabled = enabled;
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("notifications/enabled"), m_notificationsEnabled);
+    }
+    emit preferencesChanged();
+}
+
+void Backend::setRaiseOnIncomingCall(bool enabled) {
+    if (m_raiseOnIncomingCall == enabled)
+        return;
+    m_raiseOnIncomingCall = enabled;
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("notifications/raiseOnCall"), m_raiseOnIncomingCall);
+    }
+    emit preferencesChanged();
+}
+
+QString Backend::appVersion() const {
+    const QString v = QCoreApplication::applicationVersion();
+    return v.isEmpty() ? QStringLiteral("0.1.0") : v;
 }
 
 void Backend::setInputVolume(double volume) {

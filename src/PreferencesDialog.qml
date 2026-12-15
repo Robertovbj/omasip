@@ -6,7 +6,7 @@ import QtQuick.Layouts
 Popup {
     id: root
     anchors.centerIn: Overlay.overlay
-    width: Math.min(540, Overlay.overlay ? Overlay.overlay.width - 24 : 540)
+    width: Math.min(580, Overlay.overlay ? Overlay.overlay.width - 24 : 580)
     modal: true
     focus: true
     padding: width < 420 ? 16 : 24
@@ -20,11 +20,11 @@ Popup {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
     readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
-    // 0 = Devices, 1 = Codecs, 2 = SIP Log
+    // 0 = General, 1 = Devices, 2 = Codecs, 3 = SIP Log, 4 = About
     property int currentTab: 0
 
     function syncMicMonitor() {
-        if (root.opened && root.currentTab === 0)
+        if (root.opened && root.currentTab === 1)
             backend.startMicMonitor()
         else
             backend.stopMicMonitor()
@@ -40,6 +40,42 @@ Popup {
     Shortcut { sequence: "Alt+1"; enabled: root.opened; onActivated: root.currentTab = 0 }
     Shortcut { sequence: "Alt+2"; enabled: root.opened; onActivated: root.currentTab = 1 }
     Shortcut { sequence: "Alt+3"; enabled: root.opened; onActivated: root.currentTab = 2 }
+    Shortcut { sequence: "Alt+4"; enabled: root.opened; onActivated: root.currentTab = 3 }
+    Shortcut { sequence: "Alt+5"; enabled: root.opened; onActivated: root.currentTab = 4 }
+
+    function schemeOptions() {
+        const list = theme.schemes
+        const out = []
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i]
+            let label = item.name
+            if (item.id === "auto")
+                label = qsTr("Automatic (Omarchy)")
+            else if (item.id === "dark")
+                label = qsTr("Dark")
+            else if (item.id === "light")
+                label = qsTr("Light")
+            out.push({ id: item.id, name: label })
+        }
+        return out
+    }
+
+    function languageOptions() {
+        const list = translator.languages
+        const out = []
+        for (let i = 0; i < list.length; ++i) {
+            const item = list[i]
+            out.push({
+                id: item.id,
+                name: item.id === "auto" ? qsTr("Automatic") : item.name
+            })
+        }
+        return out
+    }
+
+    function aboutLink(url, text) {
+        return url === "" ? text : "<a href=\"" + url + "\">" + text + "</a>"
+    }
 
     function indexForId(list, id) {
         for (let i = 0; i < list.length; ++i) {
@@ -75,7 +111,7 @@ Popup {
                 color: theme.accent
             }
             Label {
-                text: qsTr("Audio & Video Devices")
+                text: qsTr("Options")
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
                 Layout.fillWidth: true
@@ -90,23 +126,135 @@ Popup {
         AppSegmented {
             id: prefsTabs
             Layout.fillWidth: true
-            options: [qsTr("Devices"), qsTr("Codecs"), qsTr("SIP Log")]
+            options: [qsTr("General"), qsTr("Devices"), qsTr("Codecs"), qsTr("SIP Log"), qsTr("About")]
             currentIndex: root.currentTab
             onPicked: idx => root.currentTab = idx
             KeyNavigation.down: root.currentTab === 0
-                ? (micSelect.interactive ? micSelect.focusTarget
-                   : speakerSelect.interactive ? speakerSelect.focusTarget
-                   : cameraSelect.interactive ? cameraSelect.focusTarget
-                   : closeActionSelect.focusTarget)
-                : (root.currentTab === 1 ? codecList : null)
+                ? themeSelect.focusTarget
+                : root.currentTab === 1
+                    ? (micSelect.interactive ? micSelect.focusTarget
+                       : speakerSelect.interactive ? speakerSelect.focusTarget
+                       : cameraSelect.interactive ? cameraSelect.focusTarget
+                       : refreshBtn)
+                    : (root.currentTab === 2 ? codecList : null)
         }
 
         StackLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(420, Overlay.overlay ? Overlay.overlay.height - 190 : 420)
+            Layout.preferredHeight: Math.min(430, Overlay.overlay ? Overlay.overlay.height - 190 : 430)
             currentIndex: root.currentTab
 
-            // Tab 0: Audio & Video Devices, live mic meter, speaker test, volumes, noise suppression
+            // Tab 0: General (Theme, Language, Close behavior, Notifications)
+            Item {
+                Flickable {
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: generalCol.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                    ColumnLayout {
+                        id: generalCol
+                        width: parent.width - 10
+                        spacing: 14
+
+                        AppSelect {
+                            id: themeSelect
+                            objectName: "themeSelect"
+                            Layout.fillWidth: true
+                            label: qsTr("Theme")
+                            options: root.schemeOptions()
+                            textRole: "name"
+                            currentIndex: root.indexForId(options, theme.scheme)
+                            navUp: prefsTabs
+                            navDown: languageSelect.focusTarget
+                            onActivated: idx => {
+                                const opts = root.schemeOptions()
+                                if (idx >= 0 && idx < opts.length)
+                                    theme.scheme = opts[idx].id
+                            }
+                        }
+
+                        AppSelect {
+                            id: languageSelect
+                            objectName: "languageSelect"
+                            Layout.fillWidth: true
+                            label: qsTr("Language")
+                            options: root.languageOptions()
+                            textRole: "name"
+                            currentIndex: root.indexForId(options, translator.choice)
+                            navUp: themeSelect.focusTarget
+                            navDown: closeActionSelect.focusTarget
+                            onActivated: idx => {
+                                const opts = root.languageOptions()
+                                if (idx >= 0 && idx < opts.length)
+                                    translator.choice = opts[idx].id
+                            }
+                        }
+
+                        AppSelect {
+                            id: closeActionSelect
+                            objectName: "closeActionSelect"
+                            visible: Qt.platform.os !== "android"
+                            Layout.fillWidth: true
+                            label: qsTr("When closing the window")
+                            options: [
+                                { id: "tray", name: qsTr("Keep running in tray") },
+                                { id: "minimize", name: qsTr("Minimize window") },
+                                { id: "quit", name: qsTr("Quit Omasip") }
+                            ]
+                            textRole: "name"
+                            currentIndex: Math.max(0, ["tray", "minimize", "quit"].indexOf(backend.closeAction))
+                            navUp: languageSelect.focusTarget
+                            navDown: notificationsCheck
+                            onActivated: idx => {
+                                const actions = ["tray", "minimize", "quit"]
+                                if (idx >= 0 && idx < actions.length)
+                                    backend.closeAction = actions[idx]
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 1
+                            color: root.hairline
+                        }
+
+                        Label {
+                            text: qsTr("Notifications")
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            color: root.mutedText
+                            Layout.fillWidth: true
+                        }
+
+                        CheckBox {
+                            id: notificationsCheck
+                            objectName: "notificationsCheck"
+                            Layout.fillWidth: true
+                            text: qsTr("Notify me of incoming calls and messages")
+                            checked: backend.notificationsEnabled
+                            KeyNavigation.up: closeActionSelect.focusTarget
+                            KeyNavigation.down: raiseOnCallCheck
+                            onToggled: backend.notificationsEnabled = checked
+                        }
+
+                        CheckBox {
+                            id: raiseOnCallCheck
+                            objectName: "raiseOnCallCheck"
+                            visible: Qt.platform.os !== "android"
+                            Layout.fillWidth: true
+                            text: qsTr("Bring window to front on incoming calls")
+                            checked: backend.raiseOnIncomingCall
+                            KeyNavigation.up: notificationsCheck
+                            onToggled: backend.raiseOnIncomingCall = checked
+                        }
+                    }
+                }
+            }
+
+            // Tab 1: Audio & Video Devices, live mic meter, speaker test, volumes, noise suppression
             Item {
                 Flickable {
                     anchors.fill: parent
@@ -338,34 +486,10 @@ Popup {
                             navUp: speakerSelect.interactive ? speakerSelect.focusTarget
                                  : micSelect.interactive ? micSelect.focusTarget
                                  : prefsTabs
-                            navDown: closeActionSelect.focusTarget
+                            navDown: refreshBtn
                             onActivated: idx => {
                                 if (idx >= 0 && idx < backend.videoCaptureDevices.length)
                                     backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
-                            }
-                        }
-
-                        AppSelect {
-                            id: closeActionSelect
-                            objectName: "closeActionSelect"
-                            Layout.fillWidth: true
-                            label: qsTr("When closing the window")
-                            options: [
-                                { id: "tray", name: qsTr("Keep running in tray") },
-                                { id: "minimize", name: qsTr("Minimize window") },
-                                { id: "quit", name: qsTr("Quit Omasip") }
-                            ]
-                            textRole: "name"
-                            currentIndex: Math.max(0, ["tray", "minimize", "quit"].indexOf(backend.closeAction))
-                            navUp: cameraSelect.interactive ? cameraSelect.focusTarget
-                                 : speakerSelect.interactive ? speakerSelect.focusTarget
-                                 : micSelect.interactive ? micSelect.focusTarget
-                                 : prefsTabs
-                            navDown: refreshBtn
-                            onActivated: idx => {
-                                const actions = ["tray", "minimize", "quit"]
-                                if (idx >= 0 && idx < actions.length)
-                                    backend.closeAction = actions[idx]
                             }
                         }
                     }
@@ -537,6 +661,133 @@ Popup {
                     }
                 }
             }
+
+            // Tab 4: About Omasip (modeled after Omajim's AboutDialog)
+            Item {
+                Flickable {
+                    anchors.fill: parent
+                    clip: true
+                    contentWidth: width
+                    contentHeight: aboutCol.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                    ColumnLayout {
+                        id: aboutCol
+                        width: parent.width - 10
+                        spacing: 10
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+
+                            Rectangle {
+                                Layout.preferredWidth: 44
+                                Layout.preferredHeight: 44
+                                radius: 10
+                                color: "#101010"
+                                border.color: root.hairline
+                                border.width: 1
+
+                                AppIcon {
+                                    anchors.centerIn: parent
+                                    width: 24
+                                    height: 24
+                                    name: "phone"
+                                    color: "#f5f1e8"
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Label {
+                                    text: "Omasip"
+                                    font.pixelSize: 18
+                                    font.weight: Font.DemiBold
+                                }
+                                Label {
+                                    text: qsTr("Version %1").arg(backend.appVersion)
+                                    font.pixelSize: 12
+                                    color: root.mutedText
+                                }
+                            }
+                        }
+
+                        Label {
+                            Layout.fillWidth: true
+                            text: qsTr("SIP audio, video and messaging softphone for desktop and Android.")
+                            font.pixelSize: 13
+                            color: theme.foreground
+                            wrapMode: Text.Wrap
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            columns: 2
+                            columnSpacing: 16
+                            rowSpacing: 6
+
+                            Label { text: qsTr("Developed by"); color: root.mutedText; font.pixelSize: 13 }
+                            Label { Layout.fillWidth: true; text: "Higor Henrique Prata Gonçalves"; font.pixelSize: 13; wrapMode: Text.Wrap }
+
+                            Label { text: qsTr("Inspired by"); color: root.mutedText; font.pixelSize: 13 }
+                            Label {
+                                Layout.fillWidth: true
+                                textFormat: Text.StyledText
+                                linkColor: theme.accent
+                                font.pixelSize: 13
+                                wrapMode: Text.Wrap
+                                text: root.aboutLink("https://github.com/higorhgon/omajim", "Omajim") + " & " + root.aboutLink("https://www.linphone.org", "Linphone")
+                                onLinkActivated: url => Qt.openUrlExternally(url)
+                                HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            }
+
+                            Label { text: qsTr("SIP engine"); color: root.mutedText; font.pixelSize: 13 }
+                            Label { Layout.fillWidth: true; text: backend.engineName; font.pixelSize: 13; wrapMode: Text.Wrap }
+
+                            Label { text: qsTr("License"); color: root.mutedText; font.pixelSize: 13 }
+                            Label { Layout.fillWidth: true; text: "MIT"; font.pixelSize: 13 }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            Layout.preferredHeight: 1
+                            color: root.hairline
+                        }
+
+                        Label {
+                            text: qsTr("Credits")
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            Layout.fillWidth: true
+                        }
+
+                        Repeater {
+                            model: [
+                                { name: "PJSIP", url: "https://www.pjsip.org", role: qsTr("SIP signaling, RTP and media stack") },
+                                { name: "bcg729", url: "https://www.linphone.org/technical-corner/bcg729", role: qsTr("G.729 audio codec") },
+                                { name: "Qt", url: "https://www.qt.io", role: qsTr("interface and toolkit") },
+                                { name: "Omarchy", url: "https://omarchy.org", role: qsTr("theme and desktop integration") }
+                            ]
+                            delegate: Label {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                textFormat: Text.StyledText
+                                linkColor: theme.accent
+                                font.pixelSize: 13
+                                wrapMode: Text.Wrap
+                                text: root.aboutLink(modelData.url, modelData.name)
+                                    + "<font color=\"" + root.mutedText + "\"> — " + modelData.role + "</font>"
+                                onLinkActivated: url => Qt.openUrlExternally(url)
+                                HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         Rectangle {
@@ -557,10 +808,13 @@ Popup {
             }
             AppButton {
                 id: refreshBtn
-                visible: root.currentTab === 0
+                visible: root.currentTab === 1
                 text: qsTr("Refresh")
                 implicitHeight: 36
-                KeyNavigation.up: closeActionSelect.focusTarget
+                KeyNavigation.up: cameraSelect.interactive ? cameraSelect.focusTarget
+                                : speakerSelect.interactive ? speakerSelect.focusTarget
+                                : micSelect.interactive ? micSelect.focusTarget
+                                : prefsTabs
                 onClicked: backend.refreshDevices()
             }
         }

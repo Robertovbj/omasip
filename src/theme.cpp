@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QRegularExpression>
+#include <QSettings>
 #include <QStandardPaths>
 #include <cmath>
 
@@ -21,6 +22,30 @@ const QHash<QString, QColor> &fallbackColors() {
         {"blue", QColor("#7aa2f7")},    {"magenta", QColor("#bb9af7")},    {"cyan", QColor("#7dcfff")},
     };
     return colors;
+}
+
+const QHash<QString, QColor> &lightFallbackColors() {
+    static const QHash<QString, QColor> colors{
+        {"accent", QColor("#2563EB")},  {"background", QColor("#f6f7f9")}, {"foreground", QColor("#18181b")},
+        {"lighter_background", QColor("#eceef2")},
+        {"selection", QColor("#dbeafe")}, {"muted", QColor("#6b7280")},    {"red", QColor("#dc2626")},
+        {"green", QColor("#16a34a")},   {"yellow", QColor("#ca8a04")},     {"orange", QColor("#ea580c")},
+        {"blue", QColor("#2563eb")},    {"magenta", QColor("#9333ea")},    {"cyan", QColor("#0891b2")},
+    };
+    return colors;
+}
+
+QString themeDirectoryForScheme(const QString &scheme) {
+    const QStringList roots{
+        QDir::homePath() + "/.config/omarchy/themes",
+        QDir::homePath() + "/.local/share/omarchy/themes",
+    };
+    for (const QString &root : roots) {
+        const QString path = root + "/" + scheme + "/colors.toml";
+        if (QFileInfo::exists(path))
+            return path;
+    }
+    return {};
 }
 
 // Older and hand-made themes name some colors differently. Each key takes the
@@ -45,7 +70,14 @@ double luminance(const QColor &c) {
 
 Theme::Theme(const QString &directory, QObject *parent, const QString &hyprctl, const QString &hyprlandEvents)
     : QObject(parent),
-      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory) {
+      m_directory(directory.isEmpty() ? QDir::homePath() + "/.local/state/omarchy/current" : directory),
+      m_persistSettings(directory.isEmpty()) {
+    if (m_persistSettings) {
+        QSettings settings("omasip", "omasip");
+        m_scheme = settings.value("ui/themeScheme", "auto").toString();
+        if (m_scheme.isEmpty())
+            m_scheme = "auto";
+    }
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
@@ -186,6 +218,51 @@ QColor Theme::accentForeground() const {
     return luminance(accent()) > .179 ? QColor("black") : QColor("white");
 }
 
+void Theme::setScheme(const QString &scheme) {
+    const QString cleaned = scheme.trimmed().isEmpty() ? QStringLiteral("auto") : scheme.trimmed();
+    if (m_scheme == cleaned)
+        return;
+    m_scheme = cleaned;
+    if (m_persistSettings) {
+        QSettings settings("omasip", "omasip");
+        settings.setValue("ui/themeScheme", m_scheme);
+    }
+    reload();
+    emit changed();
+}
+
+QVariantList Theme::schemes() const {
+    QVariantList out;
+    out.append(QVariantMap{{"id", "auto"}, {"name", tr("Automatic (Omarchy)")}});
+    out.append(QVariantMap{{"id", "dark"}, {"name", tr("Dark")}});
+    out.append(QVariantMap{{"id", "light"}, {"name", tr("Light")}});
+
+    QStringList seen;
+    const QStringList roots{
+        QDir::homePath() + "/.config/omarchy/themes",
+        QDir::homePath() + "/.local/share/omarchy/themes",
+    };
+    for (const QString &root : roots) {
+        QDir dir(root);
+        if (!dir.exists())
+            continue;
+        for (const QString &entry : dir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            if (seen.contains(entry) || !QFileInfo::exists(root + "/" + entry + "/colors.toml"))
+                continue;
+            seen.append(entry);
+            QString label = entry;
+            label.replace('-', ' ');
+            label.replace('_', ' ');
+            for (int i = 0; i < label.size(); ++i) {
+                if (i == 0 || label[i - 1] == ' ')
+                    label[i] = label[i].toUpper();
+            }
+            out.append(QVariantMap{{"id", entry}, {"name", label}});
+        }
+    }
+    return out;
+}
+
 void Theme::reload() {
     const auto paths = m_watcher.files() + m_watcher.directories();
     if (!paths.isEmpty())
@@ -204,7 +281,21 @@ void Theme::reload() {
         if (QFileInfo::exists(path))
             m_watcher.addPath(path);
 
-    const Palette palette = readThemeColors(m_directory + "/theme/colors.toml");
+    Palette palette;
+    if (m_scheme == "dark") {
+        palette.colors = fallbackColors();
+        palette.light = false;
+    } else if (m_scheme == "light") {
+        palette.colors = lightFallbackColors();
+        palette.light = true;
+    } else if (m_scheme != "auto") {
+        const QString customPath = themeDirectoryForScheme(m_scheme);
+        palette = customPath.isEmpty() ? readThemeColors(m_directory + "/theme/colors.toml")
+                                       : readThemeColors(customPath);
+    } else {
+        palette = readThemeColors(m_directory + "/theme/colors.toml");
+    }
+
     const bool light = palette.colors.isEmpty() ? false : palette.light;
     if (palette.colors != m_colors || light != m_light) {
         m_colors = palette.colors;

@@ -9,17 +9,48 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QRegularExpression>
+#include <QSettings>
 
 Translator::Translator(const QString &languageFile, const QString &catalogDirectory, QObject *parent)
     : QTranslator(parent),
       m_languageFile(languageFile.isEmpty() ? QDir::homePath() + "/.config/omarchy/language" : languageFile),
-      m_catalogDirectory(catalogDirectory) {
+      m_catalogDirectory(catalogDirectory),
+      m_persistSettings(languageFile.isEmpty()) {
+    if (m_persistSettings) {
+        QSettings settings("omasip", "omasip");
+        m_choice = settings.value("ui/language", "auto").toString();
+        if (m_choice.isEmpty())
+            m_choice = "auto";
+    }
     m_debounce.setSingleShot(true);
     m_debounce.setInterval(80);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_debounce.start(); });
     connect(&m_debounce, &QTimer::timeout, this, &Translator::reload);
     reload();
+}
+
+void Translator::setChoice(const QString &choice) {
+    const QString cleaned = choice.trimmed().isEmpty() ? QStringLiteral("auto") : choice.trimmed();
+    if (m_choice == cleaned)
+        return;
+    m_choice = cleaned;
+    if (m_persistSettings) {
+        QSettings settings("omasip", "omasip");
+        settings.setValue("ui/language", m_choice);
+    }
+    reload();
+    emit changed();
+}
+
+QVariantList Translator::languages() const {
+    return {
+        QVariantMap{{"id", "auto"}, {"name", QCoreApplication::translate("Translator", "Automatic")}},
+        QVariantMap{{"id", "pt-BR"}, {"name", "Português (Brasil)"}},
+        QVariantMap{{"id", "en"}, {"name", "English"}},
+        QVariantMap{{"id", "da"}, {"name", "Dansk"}},
+        QVariantMap{{"id", "ar"}, {"name", "العربية"}},
+    };
 }
 
 QString Translator::language() const {
@@ -129,7 +160,7 @@ void Translator::reload() {
         m_watcher.addPath(m_languageFile);
 
     // Catalogs are compiled in, so only a different language needs a reload.
-    const QString language = readLanguage(m_languageFile);
+    const QString language = (m_choice == "auto") ? readLanguage(m_languageFile) : m_choice;
     if (language == this->language())
         return;
 

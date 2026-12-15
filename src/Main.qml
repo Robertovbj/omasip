@@ -2066,7 +2066,7 @@ ApplicationWindow {
                         ToolTip.text: qsTr("Microphone") + ": " + win.deviceNameById(backend.audioInputDevices, backend.selectedAudioInput, qsTr("No devices detected"))
 
                         onClicked: {
-                            preferencesDialog.currentTab = 0
+                            preferencesDialog.currentTab = 1
                             preferencesDialog.open()
                         }
 
@@ -2134,7 +2134,7 @@ ApplicationWindow {
                         ToolTip.text: qsTr("Speaker / Headset") + ": " + win.deviceNameById(backend.audioOutputDevices, backend.selectedAudioOutput, qsTr("No devices detected"))
 
                         onClicked: {
-                            preferencesDialog.currentTab = 0
+                            preferencesDialog.currentTab = 1
                             preferencesDialog.open()
                         }
 
@@ -2197,7 +2197,7 @@ ApplicationWindow {
                         ToolTip.text: qsTr("Codecs")
 
                         onClicked: {
-                            preferencesDialog.currentTab = 1
+                            preferencesDialog.currentTab = 2
                             preferencesDialog.open()
                         }
 
@@ -2247,7 +2247,7 @@ ApplicationWindow {
                         ToolTip.text: qsTr("SIP Log")
 
                         onClicked: {
-                            preferencesDialog.currentTab = 2
+                            preferencesDialog.currentTab = 3
                             preferencesDialog.open()
                         }
 

@@ -71,6 +71,9 @@ class Backend : public QObject {
     Q_PROPERTY(QVariantList audioCodecs READ audioCodecs NOTIFY codecsChanged)
     Q_PROPERTY(QString sipLog READ sipLog NOTIFY sipLogChanged)
     Q_PROPERTY(QString closeAction READ closeAction WRITE setCloseAction NOTIFY closeActionChanged)
+    Q_PROPERTY(bool notificationsEnabled READ notificationsEnabled WRITE setNotificationsEnabled NOTIFY preferencesChanged)
+    Q_PROPERTY(bool raiseOnIncomingCall READ raiseOnIncomingCall WRITE setRaiseOnIncomingCall NOTIFY preferencesChanged)
+    Q_PROPERTY(QString appVersion READ appVersion CONSTANT)
     Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
     Q_PROPERTY(double inputVolume READ inputVolume WRITE setInputVolume NOTIFY audioSettingsChanged)
     Q_PROPERTY(double outputVolume READ outputVolume WRITE setOutputVolume NOTIFY audioSettingsChanged)
@@ -140,6 +143,11 @@ public:
     QString sipLog() const { return m_sipLogLines.join(QLatin1Char('\n')); }
     QString closeAction() const { return m_closeAction; }
     void setCloseAction(const QString &action);
+    bool notificationsEnabled() const { return m_notificationsEnabled; }
+    void setNotificationsEnabled(bool enabled);
+    bool raiseOnIncomingCall() const { return m_raiseOnIncomingCall; }
+    void setRaiseOnIncomingCall(bool enabled);
+    QString appVersion() const;
     bool trayAvailable() const { return m_tray != nullptr; }
     double inputVolume() const { return m_inputVolume; }
     void setInputVolume(double volume);
@@ -222,6 +230,7 @@ signals:
     void codecsChanged();
     void sipLogChanged();
     void closeActionChanged();
+    void preferencesChanged();
     void audioSettingsChanged();
     void micLevelChanged();
     void speakerTestingChanged();
@@ -284,6 +293,8 @@ private:
     QList<SipCodec> m_codecs;
     QStringList m_sipLogLines;
     QString m_closeAction = QStringLiteral("tray");
+    bool m_notificationsEnabled = true;
+    bool m_raiseOnIncomingCall = true;
     double m_inputVolume = 1.0;
     double m_outputVolume = 1.0;
     double m_ringtoneVolume = 0.8;

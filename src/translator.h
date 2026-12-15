@@ -17,6 +17,8 @@
 class Translator : public QTranslator {
     Q_OBJECT
     Q_PROPERTY(QString language READ language NOTIFY changed)
+    Q_PROPERTY(QString choice READ choice WRITE setChoice NOTIFY changed)
+    Q_PROPERTY(QVariantList languages READ languages CONSTANT)
 
 public:
     explicit Translator(const QString &languageFile = {}, const QString &catalogDirectory = ":/i18n",
@@ -24,6 +26,9 @@ public:
     ~Translator() override;
 
     QString language() const;
+    QString choice() const { return m_choice; }
+    void setChoice(const QString &choice);
+    QVariantList languages() const;
     bool isEmpty() const override;
     QString translate(const char *context, const char *sourceText, const char *disambiguation = nullptr,
                       int n = -1) const override;
@@ -40,6 +45,8 @@ private:
 
     QString m_languageFile;
     QString m_catalogDirectory;
+    bool m_persistSettings = false;
+    QString m_choice = "auto";
     // A translation, and the language whose catalog it came from, so a
     // counted string falling back to English takes English plural rules.
     struct Entry {
