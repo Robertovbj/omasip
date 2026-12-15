@@ -2297,6 +2297,7 @@ ApplicationWindow {
                     anchors.leftMargin: 6
                     anchors.rightMargin: 6
                     spacing: 4
+                    uniformCellSizes: true
 
                     Repeater {
                         model: [
@@ -2311,15 +2312,18 @@ ApplicationWindow {
                             readonly property bool active: win.mobileTab === modelData.tab
 
                             Layout.fillWidth: true
+                            Layout.preferredWidth: 1
                             Layout.fillHeight: true
                             padding: 0
                             topInset: 0
                             bottomInset: 0
                             leftInset: 0
                             rightInset: 0
-                            hoverEnabled: true
 
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            HoverHandler {
+                                id: navHover
+                                cursorShape: Qt.PointingHandCursor
+                            }
 
                             onClicked: {
                                 win.mobileTab = modelData.tab
@@ -2353,7 +2357,7 @@ ApplicationWindow {
                             background: Rectangle {
                                 radius: Math.min(6, theme.radius + 2)
                                 color: navBtn.down ? win.surfacePressed
-                                     : navBtn.hovered ? win.surfaceHover : "transparent"
+                                     : navHover.hovered ? win.surfaceHover : "transparent"
                             }
                         }
                     }
