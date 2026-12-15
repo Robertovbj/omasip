@@ -1174,18 +1174,20 @@ ApplicationWindow {
 
                             Item { Layout.fillHeight: true }
 
-                            // Framed dialpad card so it stays visually anchored on ultrawide and clean on mobile
+                            // Framed dialpad card: scales up comfortably on large screens, stays compact on mobile
                             Rectangle {
                                 id: dialCard
                                 readonly property bool tightVertical: dialPane.height < 470
-                                readonly property int keyHeight: Math.max(36, Math.min(50, Math.floor((dialPane.height - (win.compact ? 216 : 204)) / 4)))
-                                readonly property int actionHeight: tightVertical ? 40 : 44
-                                readonly property int inputHeight: tightVertical ? 44 : 50
+                                readonly property bool spacious: !win.compact && dialPane.width >= 640 && dialPane.height >= 620
+                                readonly property int keyHeight: Math.max(36, Math.min(spacious ? 68 : 52, Math.floor((dialPane.height - (win.compact ? 216 : (spacious ? 260 : 204))) / 4)))
+                                readonly property int actionHeight: spacious ? 50 : (tightVertical ? 40 : 44)
+                                readonly property int inputHeight: spacious ? 60 : (tightVertical ? 44 : 50)
+                                readonly property int cardPad: win.compact ? 4 : (spacious ? 26 : 18)
 
                                 Layout.alignment: Qt.AlignHCenter
                                 Layout.fillWidth: true
-                                Layout.maximumWidth: 396
-                                implicitHeight: dialCardCol.implicitHeight + (win.compact ? 8 : 36)
+                                Layout.maximumWidth: spacious ? 500 : 408
+                                implicitHeight: dialCardCol.implicitHeight + cardPad * 2
                                 radius: Math.min(12, theme.radius + 6)
                                 color: win.compact ? "transparent" : win.surfaceSubtle
                                 border.color: win.compact ? "transparent" : win.hairline
@@ -1194,8 +1196,8 @@ ApplicationWindow {
                                 ColumnLayout {
                                     id: dialCardCol
                                     anchors.fill: parent
-                                    anchors.margins: win.compact ? 4 : 18
-                                    spacing: dialCard.tightVertical ? 10 : 12
+                                    anchors.margins: dialCard.cardPad
+                                    spacing: dialCard.spacious ? 16 : (dialCard.tightVertical ? 10 : 12)
 
                                     // Dial input surface
                                     Rectangle {
@@ -1221,7 +1223,7 @@ ApplicationWindow {
                                                 color: theme.foreground
                                                 selectionColor: theme.accent
                                                 selectedTextColor: theme.accentForeground
-                                                font.pixelSize: dialCard.tightVertical ? 19 : 21
+                                                font.pixelSize: dialCard.spacious ? 25 : (dialCard.tightVertical ? 19 : 21)
                                                 font.weight: Font.Medium
                                                 clip: true
                                                 text: backend.dialText
@@ -1262,8 +1264,8 @@ ApplicationWindow {
                                         LayoutMirroring.childrenInherit: true
                                         columns: 3
                                         uniformCellWidths: true
-                                        columnSpacing: dialCard.tightVertical ? 6 : 8
-                                        rowSpacing: dialCard.tightVertical ? 6 : 8
+                                        columnSpacing: dialCard.spacious ? 10 : (dialCard.tightVertical ? 6 : 8)
+                                        rowSpacing: dialCard.spacious ? 10 : (dialCard.tightVertical ? 6 : 8)
 
                                         Repeater {
                                             model: [
@@ -1301,7 +1303,7 @@ ApplicationWindow {
                                                     Item { Layout.fillHeight: true }
                                                     Label {
                                                         text: dtmfKey.modelData.d
-                                                        font.pixelSize: dialCard.keyHeight < 44 ? 17 : 19
+                                                        font.pixelSize: dialCard.spacious ? 24 : (dialCard.keyHeight < 44 ? 17 : 19)
                                                         font.weight: Font.Medium
                                                         color: theme.foreground
                                                         Layout.alignment: Qt.AlignHCenter
@@ -1309,7 +1311,7 @@ ApplicationWindow {
                                                     Label {
                                                         visible: dtmfKey.modelData.sub !== ""
                                                         text: dtmfKey.modelData.sub
-                                                        font.pixelSize: 9
+                                                        font.pixelSize: dialCard.spacious ? 10 : 9
                                                         font.weight: Font.Medium
                                                         font.letterSpacing: 1.2
                                                         color: win.mutedText

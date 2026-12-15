@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 // Refined button primitive built on AbstractButton (avoiding Material Button's
 // vertical insets/padding that push text off-center), with primary/secondary/
@@ -14,8 +13,13 @@ AbstractButton {
     property string iconName: ""
     property int iconSize: 15
 
+    readonly property real naturalContentWidth:
+        (control.iconName !== "" ? control.iconSize : 0)
+        + (control.iconName !== "" && control.text !== "" ? 7 : 0)
+        + (control.text !== "" ? btnLabel.implicitWidth : 0)
+
     implicitHeight: 40
-    implicitWidth: Math.max(control.text === "" ? 40 : 84, contentRow.implicitWidth + leftPadding + rightPadding)
+    implicitWidth: Math.max(control.text === "" ? 40 : 84, Math.ceil(naturalContentWidth) + leftPadding + rightPadding)
     leftPadding: 14
     rightPadding: 14
     topPadding: 0
@@ -58,6 +62,7 @@ AbstractButton {
                 opacity: control.enabled ? 1.0 : 0.5
             }
             Label {
+                id: btnLabel
                 visible: control.text !== ""
                 width: Math.min(implicitWidth, Math.max(20, control.availableWidth - (control.iconName !== "" ? control.iconSize + contentRow.spacing : 0)))
                 anchors.verticalCenter: parent.verticalCenter
