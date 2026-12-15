@@ -19,6 +19,8 @@ Popup {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
     readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
+    // 0 = Devices, 1 = Codecs, 2 = SIP Log
+    property int currentTab: 0
 
     function indexForId(list, id) {
         for (let i = 0; i < list.length; ++i) {
@@ -40,7 +42,7 @@ Popup {
     }
 
     contentItem: ColumnLayout {
-        implicitWidth: 440
+        implicitWidth: 480
         spacing: 14
         LayoutMirroring.enabled: root.rightToLeft
         LayoutMirroring.childrenInherit: true
@@ -67,48 +69,199 @@ Popup {
             }
         }
 
-        Rectangle {
+        AppSegmented {
             Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: root.hairline
+            options: [qsTr("Devices"), qsTr("Codecs"), qsTr("SIP Log")]
+            currentIndex: root.currentTab
+            onPicked: idx => root.currentTab = idx
         }
 
-        AppSelect {
+        StackLayout {
             Layout.fillWidth: true
-            label: qsTr("Microphone")
-            options: backend.audioInputDevices
-            textRole: "name"
-            emptyText: qsTr("No devices detected")
-            currentIndex: root.indexForId(backend.audioInputDevices, backend.selectedAudioInput)
-            onActivated: idx => {
-                if (idx >= 0 && idx < backend.audioInputDevices.length)
-                    backend.setAudioInput(backend.audioInputDevices[idx].id)
+            Layout.preferredHeight: 300
+            currentIndex: root.currentTab
+
+            // Tab 0: Audio & Video Devices
+            Item {
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 14
+
+                    AppSelect {
+                        Layout.fillWidth: true
+                        label: qsTr("Microphone")
+                        options: backend.audioInputDevices
+                        textRole: "name"
+                        emptyText: qsTr("No devices detected")
+                        currentIndex: root.indexForId(backend.audioInputDevices, backend.selectedAudioInput)
+                        onActivated: idx => {
+                            if (idx >= 0 && idx < backend.audioInputDevices.length)
+                                backend.setAudioInput(backend.audioInputDevices[idx].id)
+                        }
+                    }
+
+                    AppSelect {
+                        Layout.fillWidth: true
+                        label: qsTr("Speaker / Headset")
+                        options: backend.audioOutputDevices
+                        textRole: "name"
+                        emptyText: qsTr("No devices detected")
+                        currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
+                        onActivated: idx => {
+                            if (idx >= 0 && idx < backend.audioOutputDevices.length)
+                                backend.setAudioOutput(backend.audioOutputDevices[idx].id)
+                        }
+                    }
+
+                    AppSelect {
+                        Layout.fillWidth: true
+                        label: qsTr("Camera")
+                        options: backend.videoCaptureDevices
+                        textRole: "name"
+                        emptyText: qsTr("No devices detected")
+                        currentIndex: root.indexForId(backend.videoCaptureDevices, backend.selectedVideoDevice)
+                        onActivated: idx => {
+                            if (idx >= 0 && idx < backend.videoCaptureDevices.length)
+                                backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
             }
-        }
 
-        AppSelect {
-            Layout.fillWidth: true
-            label: qsTr("Speaker / Headset")
-            options: backend.audioOutputDevices
-            textRole: "name"
-            emptyText: qsTr("No devices detected")
-            currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
-            onActivated: idx => {
-                if (idx >= 0 && idx < backend.audioOutputDevices.length)
-                    backend.setAudioOutput(backend.audioOutputDevices[idx].id)
+            // Tab 1: Audio Codecs (enable/disable + reorder priority)
+            Item {
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    Label {
+                        text: qsTr("Enable and order preferred audio codecs (top has highest priority).")
+                        font.pixelSize: 12
+                        color: root.mutedText
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+
+                    ListView {
+                        id: codecList
+                        objectName: "codecList"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        spacing: 4
+                        model: backend.audioCodecs
+
+                        delegate: Rectangle {
+                            required property int index
+                            required property var modelData
+                            width: ListView.view.width
+                            height: 40
+                            radius: Math.min(6, theme.radius + 2)
+                            color: modelData.enabled
+                                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05)
+                                : "transparent"
+                            border.color: root.hairline
+                            border.width: 1
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 6
+                                anchors.rightMargin: 6
+                                spacing: 6
+
+                                CheckBox {
+                                    checked: Boolean(modelData.enabled)
+                                    onToggled: backend.toggleCodec(modelData.id, checked)
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: modelData.id
+                                    font.family: "monospace"
+                                    font.pixelSize: 13
+                                    font.weight: modelData.enabled ? Font.DemiBold : Font.Normal
+                                    opacity: modelData.enabled ? 1.0 : 0.55
+                                    elide: Text.ElideRight
+                                }
+
+                                IconButton {
+                                    iconName: "chevron-up"
+                                    iconSize: 14
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+                                    enabled: index > 0
+                                    tooltipText: qsTr("Move up")
+                                    onClicked: backend.moveCodec(modelData.id, -1)
+                                }
+                                IconButton {
+                                    iconName: "chevron-down"
+                                    iconSize: 14
+                                    implicitWidth: 28
+                                    implicitHeight: 28
+                                    enabled: index < backend.audioCodecs.length - 1
+                                    tooltipText: qsTr("Move down")
+                                    onClicked: backend.moveCodec(modelData.id, 1)
+                                }
+                            }
+                        }
+
+                        Label {
+                            anchors.centerIn: parent
+                            visible: codecList.count === 0
+                            text: qsTr("No codecs available")
+                            color: root.mutedText
+                            font.pixelSize: 13
+                        }
+                    }
+                }
             }
-        }
 
-        AppSelect {
-            Layout.fillWidth: true
-            label: qsTr("Camera")
-            options: backend.videoCaptureDevices
-            textRole: "name"
-            emptyText: qsTr("No devices detected")
-            currentIndex: root.indexForId(backend.videoCaptureDevices, backend.selectedVideoDevice)
-            onActivated: idx => {
-                if (idx >= 0 && idx < backend.videoCaptureDevices.length)
-                    backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
+            // Tab 2: Live SIP Log
+            Item {
+                ColumnLayout {
+                    anchors.fill: parent
+                    spacing: 8
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        radius: Math.min(6, theme.radius + 2)
+                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.04)
+                        border.color: root.hairline
+                        border.width: 1
+
+                        ScrollView {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            clip: true
+
+                            TextArea {
+                                readOnly: true
+                                selectByMouse: true
+                                wrapMode: TextEdit.WrapAnywhere
+                                font.family: "monospace"
+                                font.pixelSize: 11
+                                color: theme.foreground
+                                background: null
+                                text: backend.sipLog !== "" ? backend.sipLog : qsTr("No SIP activity logged yet.")
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Item { Layout.fillWidth: true }
+                        AppButton {
+                            ghost: true
+                            iconName: "trash"
+                            implicitHeight: 34
+                            text: qsTr("Clear")
+                            onClicked: backend.clearSipLog()
+                        }
+                    }
+                }
             }
         }
 
@@ -129,6 +282,7 @@ Popup {
                 elide: Text.ElideRight
             }
             AppButton {
+                visible: root.currentTab === 0
                 text: qsTr("Refresh")
                 implicitHeight: 36
                 onClicked: backend.refreshDevices()

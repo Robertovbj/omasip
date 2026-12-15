@@ -40,6 +40,9 @@ public:
     void setVideoCaptureDevice(const QString &deviceId) override;
     void refreshDevices() override;
 
+    QList<SipCodec> audioCodecs() const override;
+    void setCodecPriority(const QString &codecId, int priority) override;
+
     // Helpers for tests to simulate remote events deterministically.
     int simulateIncomingCall(const QString &accountId, const QString &fromUri, const QString &fromName, bool withVideo = false);
     void simulateRemoteAnswer(int callId);
@@ -61,4 +64,5 @@ private:
     QString m_inputDevice = QStringLiteral("default-in");
     QString m_outputDevice = QStringLiteral("default-out");
     QString m_videoDevice = QStringLiteral("default-cam");
+    QList<SipCodec> m_codecs;
 };

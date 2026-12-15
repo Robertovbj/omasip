@@ -43,6 +43,7 @@ Item {
         "alert": "M12 4L21 19.5H3Z M12 10V14 M12 17V17.3",
         "arrow-left": "M19 12H5 M11 6L5 12L11 18",
         "chevron-down": "M6 9L12 15L18 9",
+        "chevron-up": "M6 15L12 9L18 15",
         "check": "M5 12.5L10 17.5L19 7"
     })
 

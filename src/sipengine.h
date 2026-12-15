@@ -48,6 +48,12 @@ struct SipDevice {
     bool isVideo = false;
 };
 
+struct SipCodec {
+    QString id;
+    int priority = 0;
+    bool enabled = false;
+};
+
 // Abstract SIP stack boundary so the real PJSIP engine and the deterministic
 // test engine share one contract.
 class SipEngine : public QObject {
@@ -85,6 +91,9 @@ public:
     virtual void setVideoCaptureDevice(const QString &deviceId) = 0;
     virtual void refreshDevices() = 0;
 
+    virtual QList<SipCodec> audioCodecs() const = 0;
+    virtual void setCodecPriority(const QString &codecId, int priority) = 0;
+
 signals:
     void registrationStateChanged(const QString &accountId, const QString &state, const QString &statusText);
     void incomingCall(const SipCallInfo &call);
@@ -93,4 +102,5 @@ signals:
     void messageStatusChanged(const QString &accountId, const QString &targetUri, bool delivered, const QString &reason);
     void devicesChanged();
     void engineError(const QString &message);
+    void sipLogLine(const QString &line);
 };

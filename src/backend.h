@@ -65,6 +65,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString selectedAudioInput READ selectedAudioInput NOTIFY devicesChanged)
     Q_PROPERTY(QString selectedAudioOutput READ selectedAudioOutput NOTIFY devicesChanged)
     Q_PROPERTY(QString selectedVideoDevice READ selectedVideoDevice NOTIFY devicesChanged)
+    Q_PROPERTY(QVariantList audioCodecs READ audioCodecs NOTIFY codecsChanged)
+    Q_PROPERTY(QString sipLog READ sipLog NOTIFY sipLogChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -121,6 +123,8 @@ public:
     QString selectedAudioInput() const { return m_selectedAudioInput; }
     QString selectedAudioOutput() const { return m_selectedAudioOutput; }
     QString selectedVideoDevice() const { return m_selectedVideoDevice; }
+    QVariantList audioCodecs() const;
+    QString sipLog() const { return m_sipLogLines.join(QLatin1Char('\n')); }
 
     // Dialing & active call actions
     Q_INVOKABLE void clearStatusMessage();
@@ -164,6 +168,9 @@ public:
     Q_INVOKABLE void setAudioOutput(const QString &deviceId);
     Q_INVOKABLE void setVideoDevice(const QString &deviceId);
     Q_INVOKABLE void refreshDevices();
+    Q_INVOKABLE void toggleCodec(const QString &codecId, bool enabled);
+    Q_INVOKABLE void moveCodec(const QString &codecId, int delta);
+    Q_INVOKABLE void clearSipLog();
 
     SipEngine *engine() const { return m_engine.get(); }
     Database *database() const { return m_db.get(); }
@@ -180,6 +187,8 @@ signals:
     void messagesChanged();
     void currentChatChanged();
     void devicesChanged();
+    void codecsChanged();
+    void sipLogChanged();
     void raiseWindowRequested();
 
 private:
@@ -191,6 +200,9 @@ private:
     void reloadHistory();
     void reloadConversations();
     void reloadCurrentMessages();
+    void loadCodecPreferences();
+    void applyCodecOrder();
+    void saveCodecPreferences();
     void updateTray();
     QString resolveTargetUri(const QString &target) const;
     QString resolveDisplayName(const QString &uri, const QString &fallback = {}) const;
@@ -230,6 +242,9 @@ private:
     QString m_selectedAudioInput;
     QString m_selectedAudioOutput;
     QString m_selectedVideoDevice;
+    QList<SipCodec> m_codecs;
+    QStringList m_sipLogLines;
+    bool m_persistSettings = true;
 
     QString m_engineWarning;
     QString m_statusMessage;

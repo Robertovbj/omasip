@@ -1,6 +1,15 @@
 #include "fakesipengine.h"
 
-FakeSipEngine::FakeSipEngine(QObject *parent) : SipEngine(parent) {}
+FakeSipEngine::FakeSipEngine(QObject *parent) : SipEngine(parent) {
+    m_codecs = {
+        {QStringLiteral("PCMA/8000/1"), 220, true},
+        {QStringLiteral("PCMU/8000/1"), 215, true},
+        {QStringLiteral("G729/8000/1"), 210, true},
+        {QStringLiteral("GSM/8000/1"), 205, true},
+        {QStringLiteral("opus/48000/2"), 0, false},
+        {QStringLiteral("G722/16000/1"), 0, false},
+    };
+}
 
 bool FakeSipEngine::initialize(QString *) {
     return true;
@@ -144,6 +153,20 @@ void FakeSipEngine::setVideoCaptureDevice(const QString &deviceId) {
 
 void FakeSipEngine::refreshDevices() {
     emit devicesChanged();
+}
+
+QList<SipCodec> FakeSipEngine::audioCodecs() const {
+    return m_codecs;
+}
+
+void FakeSipEngine::setCodecPriority(const QString &codecId, int priority) {
+    for (SipCodec &c : m_codecs) {
+        if (c.id == codecId) {
+            c.priority = priority;
+            c.enabled = priority > 0;
+            break;
+        }
+    }
 }
 
 int FakeSipEngine::simulateIncomingCall(const QString &accountId, const QString &fromUri, const QString &fromName,

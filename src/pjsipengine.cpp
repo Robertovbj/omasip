@@ -72,6 +72,7 @@ int devicePriority(const QString &name) {
 
 class OmasipAccount;
 class OmasipCall;
+class OmasipLogWriter;
 
 } // namespace
 
@@ -93,6 +94,7 @@ struct PjsipEngine::Impl {
     QList<SipDevice> pulseInputs;
     QList<SipDevice> pulseOutputs;
     bool usingPulse = false;
+    std::unique_ptr<OmasipLogWriter> logWriter;
 
     void probePulseDevices() {
         const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
@@ -184,6 +186,22 @@ struct PjsipEngine::Impl {
 };
 
 namespace {
+
+class OmasipLogWriter : public pj::LogWriter {
+public:
+    explicit OmasipLogWriter(PjsipEngine *owner) : m_owner(owner) {}
+
+    void write(const pj::LogEntry &entry) override {
+        const QString msg = QString::fromStdString(entry.msg).trimmed();
+        if (msg.isEmpty() || !m_owner)
+            return;
+        QMetaObject::invokeMethod(
+            m_owner, [owner = m_owner, msg] { emit owner->sipLogLine(msg); }, Qt::QueuedConnection);
+    }
+
+private:
+    PjsipEngine *m_owner;
+};
 
 class OmasipCall : public pj::Call {
 public:
@@ -314,8 +332,10 @@ bool PjsipEngine::initialize(QString *error) {
         m_impl->endpoint.libCreate();
         pj::EpConfig epCfg;
         const bool debugSip = qEnvironmentVariableIntValue("OMASIP_SIP_DEBUG") > 0;
-        epCfg.logConfig.level = debugSip ? 4 : 2;
+        epCfg.logConfig.level = 4;
         epCfg.logConfig.consoleLevel = debugSip ? 4 : 0;
+        m_impl->logWriter = std::make_unique<OmasipLogWriter>(this);
+        epCfg.logConfig.writer = m_impl->logWriter.get();
         epCfg.uaConfig.userAgent = "Omasip/0.1";
         m_impl->endpoint.libInit(epCfg);
 
@@ -338,22 +358,22 @@ bool PjsipEngine::initialize(QString *error) {
         m_impl->endpoint.libStart();
         m_impl->initialized = true;
 
-        // Keep only standard VoIP codecs so outgoing UDP INVITE packets stay
-        // well below the 1500-byte Ethernet MTU (large SDPs with 15+ codecs get
-        // silently dropped by NAT/firewalls while small REGISTER packets pass).
+        // Default to PCMU, PCMA, G.729, GSM so outgoing UDP INVITE packets stay
+        // compact and compatible with Asterisk/PJSIP PBXs; users can customize
+        // the exact set and order in Preferences > Codecs.
         try {
             const auto codecs = m_impl->endpoint.codecEnum2();
             for (const auto &c : codecs) {
                 const QString id = QString::fromStdString(c.codecId);
                 int prio = 0;
-                if (id.startsWith(QStringLiteral("opus/"), Qt::CaseInsensitive))
+                if (id.startsWith(QStringLiteral("PCMA/8000"), Qt::CaseInsensitive))
                     prio = 220;
                 else if (id.startsWith(QStringLiteral("PCMU/8000"), Qt::CaseInsensitive))
+                    prio = 215;
+                else if (id.startsWith(QStringLiteral("G729/8000"), Qt::CaseInsensitive))
                     prio = 210;
-                else if (id.startsWith(QStringLiteral("PCMA/8000"), Qt::CaseInsensitive))
+                else if (id.startsWith(QStringLiteral("GSM/8000"), Qt::CaseInsensitive))
                     prio = 205;
-                else if (id.startsWith(QStringLiteral("G722/16000"), Qt::CaseInsensitive))
-                    prio = 200;
                 m_impl->endpoint.codecSetPriority(c.codecId, static_cast<pj_uint8_t>(prio));
             }
         } catch (const pj::Error &) {
@@ -763,6 +783,29 @@ void PjsipEngine::refreshDevices() {
     emit devicesChanged();
 }
 
+QList<SipCodec> PjsipEngine::audioCodecs() const {
+    QList<SipCodec> list;
+    if (!m_impl->initialized)
+        return list;
+    try {
+        const auto codecs = m_impl->endpoint.codecEnum2();
+        for (const auto &c : codecs)
+            list.append({QString::fromStdString(c.codecId), static_cast<int>(c.priority), c.priority > 0});
+    } catch (const pj::Error &) {
+    }
+    return list;
+}
+
+void PjsipEngine::setCodecPriority(const QString &codecId, int priority) {
+    if (!m_impl->initialized)
+        return;
+    try {
+        m_impl->endpoint.codecSetPriority(codecId.toStdString(),
+                                          static_cast<pj_uint8_t>(qBound(0, priority, 255)));
+    } catch (const pj::Error &) {
+    }
+}
+
 #else
 
 #include <QDir>
@@ -880,5 +923,8 @@ void PjsipEngine::refreshDevices() {
     m_impl->probePulseDevices();
     emit devicesChanged();
 }
+
+QList<SipCodec> PjsipEngine::audioCodecs() const { return {}; }
+void PjsipEngine::setCodecPriority(const QString &, int) {}
 
 #endif

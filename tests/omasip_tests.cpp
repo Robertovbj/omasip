@@ -284,6 +284,19 @@ private slots:
         QCOMPARE(fakePtr->selectedInputDevice(), QString("usb-mic"));
         backend.setAudioOutput("usb-out");
         QCOMPARE(fakePtr->selectedOutputDevice(), QString("usb-out"));
+
+        // Codec ordering & toggling
+        QVERIFY(backend.audioCodecs().size() >= 4);
+        QCOMPARE(backend.audioCodecs().first().toMap().value("id").toString(), QString("PCMA/8000/1"));
+        backend.moveCodec("PCMU/8000/1", -1);
+        QCOMPARE(backend.audioCodecs().first().toMap().value("id").toString(), QString("PCMU/8000/1"));
+        backend.toggleCodec("GSM/8000/1", false);
+        bool gsmEnabled = true;
+        for (const QVariant &v : backend.audioCodecs()) {
+            if (v.toMap().value("id").toString() == "GSM/8000/1")
+                gsmEnabled = v.toMap().value("enabled").toBool();
+        }
+        QVERIFY(!gsmEnabled);
     }
 
     void themeFallsBack() {

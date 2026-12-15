@@ -42,6 +42,9 @@ public:
     void setVideoCaptureDevice(const QString &deviceId) override;
     void refreshDevices() override;
 
+    QList<SipCodec> audioCodecs() const override;
+    void setCodecPriority(const QString &codecId, int priority) override;
+
 public:
     struct Impl;
 

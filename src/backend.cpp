@@ -23,6 +23,7 @@ Backend::~Backend() {
 
 void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, const QString &accountsPath,
                    SecretStore *secretStore, bool enableDesktopServices) {
+    m_persistSettings = enableDesktopServices;
     m_engine = std::move(engine);
     m_engine->setParent(this);
     m_db = std::make_unique<Database>(dbPath, this);
@@ -58,6 +59,7 @@ void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, con
     }
 
     loadAccounts();
+    loadCodecPreferences();
     reloadContacts();
     reloadHistory();
     reloadConversations();
@@ -198,6 +200,13 @@ void Backend::wireEngine() {
     connect(m_engine.get(), &SipEngine::engineError, this, [this](const QString &message) {
         m_statusMessage = message;
         emit statusChanged();
+    });
+
+    connect(m_engine.get(), &SipEngine::sipLogLine, this, [this](const QString &line) {
+        m_sipLogLines.append(line);
+        while (m_sipLogLines.size() > 300)
+            m_sipLogLines.removeFirst();
+        emit sipLogChanged();
     });
 }
 
@@ -376,6 +385,18 @@ QVariantList Backend::videoCaptureDevices() const {
     QVariantList list;
     for (const SipDevice &d : m_engine->videoCaptureDevices())
         list.append(QVariantMap{{QStringLiteral("id"), d.id}, {QStringLiteral("name"), d.name}});
+    return list;
+}
+
+QVariantList Backend::audioCodecs() const {
+    QVariantList list;
+    for (const SipCodec &c : m_codecs) {
+        list.append(QVariantMap{
+            {QStringLiteral("id"), c.id},
+            {QStringLiteral("enabled"), c.enabled},
+            {QStringLiteral("priority"), c.priority},
+        });
+    }
     return list;
 }
 
@@ -646,6 +667,113 @@ void Backend::setVideoDevice(const QString &deviceId) {
 void Backend::refreshDevices() {
     m_engine->refreshDevices();
     emit devicesChanged();
+}
+
+void Backend::toggleCodec(const QString &codecId, bool enabled) {
+    for (SipCodec &c : m_codecs) {
+        if (c.id == codecId) {
+            c.enabled = enabled;
+            break;
+        }
+    }
+    applyCodecOrder();
+    saveCodecPreferences();
+    emit codecsChanged();
+}
+
+void Backend::moveCodec(const QString &codecId, int delta) {
+    int idx = -1;
+    for (int i = 0; i < m_codecs.size(); ++i) {
+        if (m_codecs[i].id == codecId) {
+            idx = i;
+            break;
+        }
+    }
+    const int next = idx + delta;
+    if (idx < 0 || next < 0 || next >= m_codecs.size())
+        return;
+    m_codecs.move(idx, next);
+    applyCodecOrder();
+    saveCodecPreferences();
+    emit codecsChanged();
+}
+
+void Backend::clearSipLog() {
+    if (m_sipLogLines.isEmpty())
+        return;
+    m_sipLogLines.clear();
+    emit sipLogChanged();
+}
+
+void Backend::loadCodecPreferences() {
+    QList<SipCodec> available = m_engine->audioCodecs();
+    if (available.isEmpty())
+        return;
+
+    // Default sort: enabled codecs by descending priority, then disabled alphabetically.
+    std::stable_sort(available.begin(), available.end(), [](const SipCodec &a, const SipCodec &b) {
+        if (a.enabled != b.enabled)
+            return a.enabled;
+        if (a.priority != b.priority)
+            return a.priority > b.priority;
+        return a.id.compare(b.id, Qt::CaseInsensitive) < 0;
+    });
+
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        const QStringList savedOrder = settings.value(QStringLiteral("codecs/order")).toStringList();
+        const QStringList savedEnabled = settings.value(QStringLiteral("codecs/enabled")).toStringList();
+        if (!savedOrder.isEmpty()) {
+            QHash<QString, SipCodec> byId;
+            for (const SipCodec &c : available)
+                byId.insert(c.id, c);
+
+            QList<SipCodec> ordered;
+            const QSet<QString> enabledSet(savedEnabled.begin(), savedEnabled.end());
+            for (const QString &id : savedOrder) {
+                if (byId.contains(id)) {
+                    SipCodec c = byId.take(id);
+                    c.enabled = enabledSet.contains(id);
+                    ordered.append(c);
+                }
+            }
+            for (const SipCodec &rest : available) {
+                if (byId.contains(rest.id)) {
+                    SipCodec c = rest;
+                    c.enabled = enabledSet.contains(c.id);
+                    ordered.append(c);
+                }
+            }
+            available = ordered;
+        }
+    }
+
+    m_codecs = available;
+    applyCodecOrder();
+    emit codecsChanged();
+}
+
+void Backend::applyCodecOrder() {
+    int prio = 230;
+    for (SipCodec &c : m_codecs) {
+        c.priority = c.enabled ? qMax(1, prio--) : 0;
+        m_engine->setCodecPriority(c.id, c.priority);
+    }
+}
+
+void Backend::saveCodecPreferences() {
+    if (!m_persistSettings)
+        return;
+    QStringList order;
+    QStringList enabled;
+    for (const SipCodec &c : m_codecs) {
+        order.append(c.id);
+        if (c.enabled)
+            enabled.append(c.id);
+    }
+    QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+    settings.setValue(QStringLiteral("codecs/order"), order);
+    settings.setValue(QStringLiteral("codecs/enabled"), enabled);
 }
 
 void Backend::reloadContacts() {
