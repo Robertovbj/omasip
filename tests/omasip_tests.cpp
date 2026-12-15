@@ -279,11 +279,28 @@ private slots:
         fakePtr->simulateIncomingMessage(accId, "sip:1002@pbx.local", "Suporte", "Tudo certo!");
         QCOMPARE(backend.currentMessages().size(), 2);
 
-        // Device selection
+        // Device selection & audio controls
         backend.setAudioInput("usb-mic");
         QCOMPARE(fakePtr->selectedInputDevice(), QString("usb-mic"));
         backend.setAudioOutput("usb-out");
         QCOMPARE(fakePtr->selectedOutputDevice(), QString("usb-out"));
+        backend.setInputVolume(1.2);
+        QCOMPARE(backend.inputVolume(), 1.2);
+        backend.setOutputVolume(0.75);
+        QCOMPARE(backend.outputVolume(), 0.75);
+        backend.setRingtoneVolume(0.6);
+        QCOMPARE(backend.ringtoneVolume(), 0.6);
+        backend.setNoiseSuppression(80);
+        QCOMPARE(backend.noiseSuppression(), 80);
+
+        // Attended transfer consultation flow
+        backend.dial("1010", false);
+        fakePtr->simulateRemoteAnswer(backend.callId());
+        backend.startAttendedTransfer("1020");
+        QVERIFY(backend.attendedTransferPending());
+        backend.completeAttendedTransfer();
+        QVERIFY(!backend.attendedTransferPending());
+        backend.hangup();
 
         // Codec ordering & toggling
         QVERIFY(backend.audioCodecs().size() >= 4);

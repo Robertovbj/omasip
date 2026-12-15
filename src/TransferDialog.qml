@@ -20,6 +20,27 @@ Popup {
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
     readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
+    property bool attendedMode: false
+
+    function openBlind() {
+        attendedMode = false
+        open()
+    }
+
+    function openAttended() {
+        attendedMode = true
+        open()
+    }
+
+    function executeTransfer(target) {
+        if (target.trim() === "")
+            return
+        if (attendedMode)
+            backend.startAttendedTransfer(target)
+        else
+            backend.blindTransfer(target)
+        root.close()
+    }
 
     readonly property var filteredContacts: {
         const needle = targetField.text.trim().toLowerCase()
@@ -64,7 +85,7 @@ Popup {
                 color: theme.accent
             }
             Label {
-                text: qsTr("Transfer Call")
+                text: root.attendedMode ? qsTr("Attended Transfer") : qsTr("Direct Transfer")
                 font.pixelSize: 17
                 font.weight: Font.DemiBold
                 Layout.fillWidth: true
@@ -86,12 +107,7 @@ Popup {
             id: targetField
             Layout.fillWidth: true
             label: qsTr("Extension or SIP URI")
-            onAccepted: {
-                if (text.trim() !== "") {
-                    backend.blindTransfer(text)
-                    root.close()
-                }
-            }
+            onAccepted: root.executeTransfer(text)
         }
 
         // Contacts quick-pick list filtered by what is typed above
@@ -119,10 +135,7 @@ Popup {
 
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
 
-                onClicked: {
-                    backend.blindTransfer(modelData.uri)
-                    root.close()
-                }
+                onClicked: root.executeTransfer(modelData.uri)
 
                 contentItem: RowLayout {
                     anchors.fill: parent
@@ -191,14 +204,11 @@ Popup {
             Item { Layout.fillWidth: true }
             AppButton {
                 primary: true
-                iconName: "transfer"
+                iconName: root.attendedMode ? "phone" : "transfer"
                 implicitHeight: 38
                 enabled: targetField.text.trim() !== ""
-                text: qsTr("Transfer")
-                onClicked: {
-                    backend.blindTransfer(targetField.text)
-                    root.close()
-                }
+                text: root.attendedMode ? qsTr("Call to consult") : qsTr("Transfer")
+                onClicked: root.executeTransfer(targetField.text)
             }
         }
     }

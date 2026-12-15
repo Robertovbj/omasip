@@ -62,7 +62,7 @@ ApplicationWindow {
     readonly property bool dialogOpen: shortcutsOverlay.opened || accountsDialog.opened
                                        || preferencesDialog.opened || contactDialog.opened
                                        || transferDialog.opened || confirmClearHistoryDialog.opened
-                                       || statusMenu.opened
+                                       || statusMenu.opened || transferMenu.opened
     readonly property bool typing: dialogOpen || hintLayer.visible || textInputFocused
 
     Connections {
@@ -181,7 +181,7 @@ ApplicationWindow {
         }
     }
     Shortcut { sequence: "K"; enabled: !win.typing && backend.inCall; onActivated: win.showInCallKeypad = !win.showInCallKeypad }
-    Shortcut { sequence: "T"; enabled: !win.typing && backend.inCall; onActivated: transferDialog.open() }
+    Shortcut { sequence: "T"; enabled: !win.typing && backend.inCall; onActivated: transferMenu.open() }
     Shortcut {
         sequence: "Escape"
         enabled: !win.dialogOpen && !hintLayer.visible
@@ -1360,6 +1360,51 @@ ApplicationWindow {
                                 }
                             }
 
+                            // Attended transfer consultation bar
+                            Rectangle {
+                                visible: backend.attendedTransferPending
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: 580
+                                Layout.alignment: Qt.AlignHCenter
+                                implicitHeight: 54
+                                radius: Math.min(8, theme.radius + 3)
+                                color: win.surfaceSubtle
+                                border.color: theme.accent
+                                border.width: 1
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 14
+                                    anchors.rightMargin: 10
+                                    spacing: 10
+
+                                    AppIcon {
+                                        Layout.preferredWidth: 16
+                                        Layout.preferredHeight: 16
+                                        name: "transfer"
+                                        color: theme.accent
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Consulting before transferring %1").arg(backend.transferOriginName)
+                                        font.pixelSize: 13
+                                        elide: Text.ElideRight
+                                    }
+                                    AppButton {
+                                        primary: true
+                                        implicitHeight: 34
+                                        text: qsTr("Complete transfer")
+                                        onClicked: backend.completeAttendedTransfer()
+                                    }
+                                    AppButton {
+                                        ghost: true
+                                        implicitHeight: 34
+                                        text: qsTr("Cancel")
+                                        onClicked: backend.cancelAttendedTransfer()
+                                    }
+                                }
+                            }
+
                             // Call control buttons
                             RowLayout {
                                 Layout.alignment: Qt.AlignHCenter
@@ -1393,9 +1438,137 @@ ApplicationWindow {
                                     onClicked: win.showInCallKeypad = !win.showInCallKeypad
                                 }
                                 AppButton {
+                                    id: transferBtn
+                                    objectName: "transferButton"
                                     iconName: "transfer"
                                     text: qsTr("Transfer")
-                                    onClicked: transferDialog.open()
+                                    onClicked: {
+                                        if (transferMenu.opened)
+                                            transferMenu.close()
+                                        else
+                                            transferMenu.open()
+                                    }
+
+                                    Popup {
+                                        id: transferMenu
+                                        objectName: "transferMenu"
+                                        y: -height - 6
+                                        width: 224
+                                        padding: 4
+                                        focus: true
+                                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                                        property int highlightedIndex: 0
+
+                                        function triggerOption(idx) {
+                                            transferMenu.close()
+                                            if (idx === 0)
+                                                transferDialog.openAttended()
+                                            else
+                                                transferDialog.openBlind()
+                                        }
+
+                                        onOpened: {
+                                            highlightedIndex = 0
+                                            transferMenuCol.forceActiveFocus()
+                                        }
+
+                                        background: Rectangle {
+                                            color: theme.background
+                                            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
+                                            border.width: 1
+                                            radius: Math.min(8, theme.radius + 3)
+                                        }
+
+                                        contentItem: ColumnLayout {
+                                            id: transferMenuCol
+                                            spacing: 2
+                                            focus: true
+                                            LayoutMirroring.enabled: win.rightToLeft
+                                            LayoutMirroring.childrenInherit: true
+
+                                            Keys.onUpPressed: event => {
+                                                transferMenu.highlightedIndex = (transferMenu.highlightedIndex + 1) % 2
+                                                event.accepted = true
+                                            }
+                                            Keys.onDownPressed: event => {
+                                                transferMenu.highlightedIndex = (transferMenu.highlightedIndex + 1) % 2
+                                                event.accepted = true
+                                            }
+                                            Keys.onReturnPressed: event => {
+                                                transferMenu.triggerOption(transferMenu.highlightedIndex)
+                                                event.accepted = true
+                                            }
+                                            Keys.onEnterPressed: event => {
+                                                transferMenu.triggerOption(transferMenu.highlightedIndex)
+                                                event.accepted = true
+                                            }
+                                            Keys.onSpacePressed: event => {
+                                                transferMenu.triggerOption(transferMenu.highlightedIndex)
+                                                event.accepted = true
+                                            }
+
+                                            Repeater {
+                                                model: [
+                                                    { label: qsTr("Attended transfer"), icon: "phone" },
+                                                    { label: qsTr("Direct transfer"), icon: "transfer" }
+                                                ]
+                                                delegate: AbstractButton {
+                                                    id: xferOpt
+                                                    required property int index
+                                                    required property var modelData
+                                                    readonly property bool isHighlighted: transferMenu.highlightedIndex === index
+
+                                                    Layout.fillWidth: true
+                                                    implicitHeight: 36
+                                                    padding: 0
+                                                    topInset: 0
+                                                    bottomInset: 0
+                                                    leftInset: 0
+                                                    rightInset: 0
+
+                                                    HoverHandler {
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onHoveredChanged: if (hovered) transferMenu.highlightedIndex = xferOpt.index
+                                                    }
+
+                                                    onClicked: transferMenu.triggerOption(xferOpt.index)
+
+                                                    contentItem: RowLayout {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: 10
+                                                        anchors.rightMargin: 10
+                                                        spacing: 8
+
+                                                        AppIcon {
+                                                            Layout.preferredWidth: 14
+                                                            Layout.preferredHeight: 14
+                                                            name: xferOpt.modelData.icon
+                                                            color: xferOpt.isHighlighted ? theme.accent : win.mutedText
+                                                        }
+                                                        Label {
+                                                            Layout.fillWidth: true
+                                                            text: xferOpt.modelData.label
+                                                            font.pixelSize: 13
+                                                            color: theme.foreground
+                                                            verticalAlignment: Text.AlignVCenter
+                                                        }
+                                                    }
+
+                                                    background: Rectangle {
+                                                        radius: Math.min(4, theme.radius + 1)
+                                                        color: xferOpt.down
+                                                            ? win.surfacePressed
+                                                            : (xferOpt.hovered || xferOpt.isHighlighted)
+                                                                ? win.surfaceHover
+                                                                : "transparent"
+                                                        border.color: xferOpt.isHighlighted ? theme.accent : "transparent"
+                                                        border.width: xferOpt.isHighlighted ? 1 : 0
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                                 AppButton {
                                     objectName: "hangupButton"

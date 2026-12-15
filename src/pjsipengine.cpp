@@ -87,6 +87,9 @@ struct PjsipEngine::Impl {
     int captureDevId = PJMEDIA_AUD_DEFAULT_CAPTURE_DEV;
     int playbackDevId = PJMEDIA_AUD_DEFAULT_PLAYBACK_DEV;
     int videoDevId = PJMEDIA_VID_DEFAULT_CAPTURE_DEV;
+    double inputVolume = 1.0;
+    double outputVolume = 1.0;
+    int noiseSuppression = 50;
     QHash<QString, std::shared_ptr<OmasipAccount>> accounts;
     QHash<int, std::shared_ptr<OmasipCall>> calls;
     QHash<int, bool> mutedCalls;
@@ -378,6 +381,8 @@ bool PjsipEngine::initialize(QString *error) {
         m_impl->logWriter = new OmasipLogWriter(this);
         epCfg.logConfig.writer = m_impl->logWriter;
         epCfg.uaConfig.userAgent = "Omasip/0.1";
+        epCfg.medConfig.ecOptions = PJMEDIA_ECHO_SPEEX | PJMEDIA_ECHO_USE_NOISE_SUPPRESSOR;
+        epCfg.medConfig.ecTailLen = 100;
         m_impl->endpoint.libInit(epCfg);
         // Never silently switch UDP INVITEs > 1300 bytes to TCP when the
         // account is configured for UDP; PBXs that only open UDP 5060 drop TCP
@@ -864,6 +869,43 @@ void PjsipEngine::setCodecPriority(const QString &codecId, int priority) {
     }
 }
 
+void PjsipEngine::setInputVolume(double volume) {
+    m_impl->inputVolume = qBound(0.0, volume, 1.5);
+    if (!m_impl->initialized)
+        return;
+    try {
+        m_impl->endpoint.audDevManager().getCaptureDevMedia().adjustTxLevel(static_cast<float>(m_impl->inputVolume));
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::setOutputVolume(double volume) {
+    m_impl->outputVolume = qBound(0.0, volume, 1.5);
+    if (!m_impl->initialized)
+        return;
+    try {
+        m_impl->endpoint.audDevManager().getPlaybackDevMedia().adjustRxLevel(static_cast<float>(m_impl->outputVolume));
+    } catch (const pj::Error &) {
+    }
+}
+
+void PjsipEngine::setNoiseSuppression(int levelPercent) {
+    m_impl->noiseSuppression = qBound(0, levelPercent, 100);
+    if (!m_impl->initialized)
+        return;
+    try {
+        // Scale Speex echo/noise suppressor tail length with the slider (0 disables).
+        const unsigned tail = m_impl->noiseSuppression == 0 ? 0u : static_cast<unsigned>(40 + m_impl->noiseSuppression * 2);
+        const unsigned opts = m_impl->noiseSuppression == 0
+            ? 0u
+            : static_cast<unsigned>(PJMEDIA_ECHO_SPEEX | PJMEDIA_ECHO_USE_NOISE_SUPPRESSOR
+                                    | (m_impl->noiseSuppression >= 65 ? PJMEDIA_ECHO_AGGRESSIVENESS_AGGRESSIVE
+                                                                      : PJMEDIA_ECHO_AGGRESSIVENESS_DEFAULT));
+        m_impl->endpoint.audDevManager().setEcOptions(tail, opts);
+    } catch (const pj::Error &) {
+    }
+}
+
 #else
 
 #include <QDir>
@@ -984,5 +1026,8 @@ void PjsipEngine::refreshDevices() {
 
 QList<SipCodec> PjsipEngine::audioCodecs() const { return {}; }
 void PjsipEngine::setCodecPriority(const QString &, int) {}
+void PjsipEngine::setInputVolume(double) {}
+void PjsipEngine::setOutputVolume(double) {}
+void PjsipEngine::setNoiseSuppression(int) {}
 
 #endif

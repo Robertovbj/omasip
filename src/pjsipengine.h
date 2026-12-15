@@ -44,6 +44,9 @@ public:
 
     QList<SipCodec> audioCodecs() const override;
     void setCodecPriority(const QString &codecId, int priority) override;
+    void setInputVolume(double volume) override;
+    void setOutputVolume(double volume) override;
+    void setNoiseSuppression(int levelPercent) override;
 
 public:
     struct Impl;

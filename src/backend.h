@@ -2,6 +2,7 @@
 
 #include <QHash>
 #include <QObject>
+#include <QProcess>
 #include <QTimer>
 #include <QVariantList>
 #include <memory>
@@ -49,6 +50,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString incomingRemoteName READ incomingRemoteName NOTIFY callChanged)
     Q_PROPERTY(bool incomingVideo READ incomingVideo NOTIFY callChanged)
     Q_PROPERTY(QVariantList activeCalls READ activeCalls NOTIFY callChanged)
+    Q_PROPERTY(bool attendedTransferPending READ attendedTransferPending NOTIFY callChanged)
+    Q_PROPERTY(QString transferOriginName READ transferOriginName NOTIFY callChanged)
 
     Q_PROPERTY(QString searchQuery READ searchQuery WRITE setSearchQuery NOTIFY searchQueryChanged)
     Q_PROPERTY(QVariantList contacts READ contacts NOTIFY contactsChanged)
@@ -69,6 +72,12 @@ class Backend : public QObject {
     Q_PROPERTY(QString sipLog READ sipLog NOTIFY sipLogChanged)
     Q_PROPERTY(QString closeAction READ closeAction WRITE setCloseAction NOTIFY closeActionChanged)
     Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
+    Q_PROPERTY(double inputVolume READ inputVolume WRITE setInputVolume NOTIFY audioSettingsChanged)
+    Q_PROPERTY(double outputVolume READ outputVolume WRITE setOutputVolume NOTIFY audioSettingsChanged)
+    Q_PROPERTY(double ringtoneVolume READ ringtoneVolume WRITE setRingtoneVolume NOTIFY audioSettingsChanged)
+    Q_PROPERTY(int noiseSuppression READ noiseSuppression WRITE setNoiseSuppression NOTIFY audioSettingsChanged)
+    Q_PROPERTY(double micLevel READ micLevel NOTIFY micLevelChanged)
+    Q_PROPERTY(bool speakerTesting READ speakerTesting NOTIFY speakerTestingChanged)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -108,6 +117,8 @@ public:
     QString incomingRemoteName() const;
     bool incomingVideo() const;
     QVariantList activeCalls() const;
+    bool attendedTransferPending() const;
+    QString transferOriginName() const;
 
     QString searchQuery() const { return m_searchQuery; }
     void setSearchQuery(const QString &query);
@@ -130,6 +141,16 @@ public:
     QString closeAction() const { return m_closeAction; }
     void setCloseAction(const QString &action);
     bool trayAvailable() const { return m_tray != nullptr; }
+    double inputVolume() const { return m_inputVolume; }
+    void setInputVolume(double volume);
+    double outputVolume() const { return m_outputVolume; }
+    void setOutputVolume(double volume);
+    double ringtoneVolume() const { return m_ringtoneVolume; }
+    void setRingtoneVolume(double volume);
+    int noiseSuppression() const { return m_noiseSuppression; }
+    void setNoiseSuppression(int percent);
+    double micLevel() const { return m_micLevel; }
+    bool speakerTesting() const { return m_speakerTesting; }
 
     // Dialing & active call actions
     Q_INVOKABLE void clearStatusMessage();
@@ -145,6 +166,9 @@ public:
     Q_INVOKABLE void sendDtmf(const QString &digits);
     Q_INVOKABLE void blindTransfer(const QString &target);
     Q_INVOKABLE void attendedTransfer(int targetCallId);
+    Q_INVOKABLE void startAttendedTransfer(const QString &target);
+    Q_INVOKABLE void completeAttendedTransfer();
+    Q_INVOKABLE void cancelAttendedTransfer();
     Q_INVOKABLE void switchActiveCall(int callId);
 
     // Account management
@@ -176,6 +200,9 @@ public:
     Q_INVOKABLE void toggleCodec(const QString &codecId, bool enabled);
     Q_INVOKABLE void moveCodec(const QString &codecId, int delta);
     Q_INVOKABLE void clearSipLog();
+    Q_INVOKABLE void startMicMonitor();
+    Q_INVOKABLE void stopMicMonitor();
+    Q_INVOKABLE void testSpeaker();
 
     SipEngine *engine() const { return m_engine.get(); }
     Database *database() const { return m_db.get(); }
@@ -195,6 +222,9 @@ signals:
     void codecsChanged();
     void sipLogChanged();
     void closeActionChanged();
+    void audioSettingsChanged();
+    void micLevelChanged();
+    void speakerTestingChanged();
     void raiseWindowRequested();
 
 private:
@@ -232,6 +262,7 @@ private:
     QHash<int, bool> m_callConnected;
     int m_activeCallId = -1;
     int m_incomingCallId = -1;
+    int m_transferOriginCallId = -1;
     int m_callDurationSeconds = 0;
     QTimer m_callTimer;
 
@@ -253,6 +284,14 @@ private:
     QList<SipCodec> m_codecs;
     QStringList m_sipLogLines;
     QString m_closeAction = QStringLiteral("tray");
+    double m_inputVolume = 1.0;
+    double m_outputVolume = 1.0;
+    double m_ringtoneVolume = 0.8;
+    int m_noiseSuppression = 50;
+    double m_micLevel = 0.0;
+    bool m_speakerTesting = false;
+    QProcess *m_micProcess = nullptr;
+    QProcess *m_testSpeakerProcess = nullptr;
     bool m_persistSettings = true;
 
     QString m_engineWarning;

@@ -94,6 +94,10 @@ public:
     virtual QList<SipCodec> audioCodecs() const = 0;
     virtual void setCodecPriority(const QString &codecId, int priority) = 0;
 
+    virtual void setInputVolume(double volume) { Q_UNUSED(volume); }
+    virtual void setOutputVolume(double volume) { Q_UNUSED(volume); }
+    virtual void setNoiseSuppression(int levelPercent) { Q_UNUSED(levelPercent); }
+
 signals:
     void registrationStateChanged(const QString &accountId, const QString &state, const QString &statusText);
     void incomingCall(const SipCallInfo &call);

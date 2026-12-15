@@ -2,7 +2,9 @@
 
 #include <QDateTime>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QUuid>
+#include <QtMath>
 
 #include "pjsipengine.h"
 
@@ -17,6 +19,11 @@ Backend::Backend(std::unique_ptr<SipEngine> engine, const QString &dbPath, const
 }
 
 Backend::~Backend() {
+    stopMicMonitor();
+    if (m_testSpeakerProcess) {
+        m_testSpeakerProcess->kill();
+        m_testSpeakerProcess->waitForFinished(200);
+    }
     if (m_engine)
         m_engine->shutdown();
 }
@@ -37,6 +44,10 @@ void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, con
             || savedClose == QStringLiteral("quit")) {
             m_closeAction = savedClose;
         }
+        m_inputVolume = qBound(0.0, settings.value(QStringLiteral("audio/inputVolume"), 1.0).toDouble(), 1.5);
+        m_outputVolume = qBound(0.0, settings.value(QStringLiteral("audio/outputVolume"), 1.0).toDouble(), 1.5);
+        m_ringtoneVolume = qBound(0.0, settings.value(QStringLiteral("audio/ringtoneVolume"), 0.8).toDouble(), 1.0);
+        m_noiseSuppression = qBound(0, settings.value(QStringLiteral("audio/noiseSuppression"), 50).toInt(), 100);
 
         m_notifier = std::make_unique<Notifier>(this);
         connect(m_notifier.get(), &Notifier::activated, this, [this](const QString &key) {
@@ -67,6 +78,9 @@ void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, con
 
     loadAccounts();
     loadCodecPreferences();
+    m_engine->setInputVolume(m_inputVolume);
+    m_engine->setOutputVolume(m_outputVolume);
+    m_engine->setNoiseSuppression(m_noiseSuppression);
     reloadContacts();
     reloadHistory();
     reloadConversations();
@@ -147,10 +161,17 @@ void Backend::wireEngine() {
                 m_notifier->close(QStringLiteral("call:%1").arg(call.callId));
 
             m_calls.remove(call.callId);
+            if (m_transferOriginCallId == call.callId)
+                m_transferOriginCallId = -1;
             if (m_incomingCallId == call.callId)
                 m_incomingCallId = -1;
             if (m_activeCallId == call.callId) {
-                m_activeCallId = m_calls.isEmpty() ? -1 : m_calls.constBegin().key();
+                if (m_transferOriginCallId >= 0 && m_calls.contains(m_transferOriginCallId)) {
+                    m_activeCallId = m_transferOriginCallId;
+                    m_transferOriginCallId = -1;
+                } else {
+                    m_activeCallId = m_calls.isEmpty() ? -1 : m_calls.constBegin().key();
+                }
                 m_callDurationSeconds = 0;
                 if (m_activeCallId < 0)
                     m_callTimer.stop();
@@ -374,6 +395,15 @@ QVariantList Backend::activeCalls() const {
     return list;
 }
 
+bool Backend::attendedTransferPending() const {
+    return m_transferOriginCallId >= 0 && m_activeCallId >= 0 && m_transferOriginCallId != m_activeCallId
+           && m_calls.contains(m_transferOriginCallId) && m_calls.contains(m_activeCallId);
+}
+
+QString Backend::transferOriginName() const {
+    return m_calls.contains(m_transferOriginCallId) ? m_calls.value(m_transferOriginCallId).remoteName : QString();
+}
+
 void Backend::setSearchQuery(const QString &query) {
     if (m_searchQuery == query)
         return;
@@ -517,6 +547,51 @@ void Backend::attendedTransfer(int targetCallId) {
     if (!inCall() || targetCallId < 0 || targetCallId == m_activeCallId)
         return;
     m_engine->attendedTransfer(m_activeCallId, targetCallId);
+}
+
+void Backend::startAttendedTransfer(const QString &target) {
+    const QString clean = target.trimmed();
+    if (!inCall() || clean.isEmpty())
+        return;
+    const int originId = m_activeCallId;
+    if (!callOnHold())
+        m_engine->setHold(originId, true);
+    m_transferOriginCallId = originId;
+
+    const QString uri = resolveTargetUri(clean);
+    clearStatusMessage();
+    const int consultId = m_engine->makeCall(m_activeAccountId, uri, false);
+    if (consultId < 0) {
+        m_transferOriginCallId = -1;
+        if (m_statusMessage.isEmpty())
+            m_statusMessage = m_engineWarning.isEmpty() ? QStringLiteral("Call failed") : m_engineWarning;
+        emit statusChanged();
+        return;
+    }
+    m_activeCallId = consultId;
+    emit callChanged();
+}
+
+void Backend::completeAttendedTransfer() {
+    if (!attendedTransferPending())
+        return;
+    const int originId = m_transferOriginCallId;
+    const int consultId = m_activeCallId;
+    m_transferOriginCallId = -1;
+    m_engine->attendedTransfer(originId, consultId);
+    emit callChanged();
+}
+
+void Backend::cancelAttendedTransfer() {
+    if (!attendedTransferPending())
+        return;
+    const int originId = m_transferOriginCallId;
+    const int consultId = m_activeCallId;
+    m_transferOriginCallId = -1;
+    m_engine->hangupCall(consultId);
+    m_activeCallId = originId;
+    m_engine->setHold(originId, false);
+    emit callChanged();
 }
 
 void Backend::switchActiveCall(int callId) {
@@ -684,6 +759,8 @@ void Backend::setAudioInput(const QString &deviceId) {
     m_userPickedAudioInput = true;
     m_selectedAudioInput = deviceId;
     m_engine->setAudioInputDevice(deviceId);
+    if (m_micProcess)
+        startMicMonitor();
     emit devicesChanged();
 }
 
@@ -752,6 +829,164 @@ void Backend::setCloseAction(const QString &action) {
         settings.setValue(QStringLiteral("window/closeAction"), m_closeAction);
     }
     emit closeActionChanged();
+}
+
+void Backend::setInputVolume(double volume) {
+    const double clamped = qBound(0.0, volume, 1.5);
+    if (qFuzzyCompare(m_inputVolume, clamped))
+        return;
+    m_inputVolume = clamped;
+    m_engine->setInputVolume(m_inputVolume);
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("audio/inputVolume"), m_inputVolume);
+    }
+    emit audioSettingsChanged();
+}
+
+void Backend::setOutputVolume(double volume) {
+    const double clamped = qBound(0.0, volume, 1.5);
+    if (qFuzzyCompare(m_outputVolume, clamped))
+        return;
+    m_outputVolume = clamped;
+    m_engine->setOutputVolume(m_outputVolume);
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("audio/outputVolume"), m_outputVolume);
+    }
+    emit audioSettingsChanged();
+}
+
+void Backend::setRingtoneVolume(double volume) {
+    const double clamped = qBound(0.0, volume, 1.0);
+    if (qFuzzyCompare(m_ringtoneVolume, clamped))
+        return;
+    m_ringtoneVolume = clamped;
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("audio/ringtoneVolume"), m_ringtoneVolume);
+    }
+    emit audioSettingsChanged();
+}
+
+void Backend::setNoiseSuppression(int percent) {
+    const int clamped = qBound(0, percent, 100);
+    if (m_noiseSuppression == clamped)
+        return;
+    m_noiseSuppression = clamped;
+    m_engine->setNoiseSuppression(m_noiseSuppression);
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("audio/noiseSuppression"), m_noiseSuppression);
+    }
+    emit audioSettingsChanged();
+}
+
+void Backend::startMicMonitor() {
+    stopMicMonitor();
+    if (!m_persistSettings)
+        return;
+    const QString parec = QStandardPaths::findExecutable(QStringLiteral("parec"));
+    if (parec.isEmpty())
+        return;
+
+    m_micProcess = new QProcess(this);
+    connect(m_micProcess, &QProcess::readyReadStandardOutput, this, [this] {
+        if (!m_micProcess)
+            return;
+        const QByteArray pcm = m_micProcess->readAllStandardOutput();
+        const qsizetype samples = pcm.size() / 2;
+        if (samples <= 0)
+            return;
+        const auto *data = reinterpret_cast<const qint16 *>(pcm.constData());
+        double sumSq = 0.0;
+        for (qsizetype i = 0; i < samples; ++i) {
+            const double s = static_cast<double>(data[i]) / 32768.0;
+            sumSq += s * s;
+        }
+        const double rms = qSqrt(sumSq / static_cast<double>(samples));
+        // Boost and smooth so normal speaking voice fills the 3-bar meter nicely.
+        const double scaled = qBound(0.0, rms * 5.5 * m_inputVolume, 1.0);
+        m_micLevel = m_micLevel * 0.45 + scaled * 0.55;
+        emit micLevelChanged();
+    });
+    connect(m_micProcess, &QProcess::finished, this, [this] {
+        if (m_micProcess) {
+            m_micProcess->deleteLater();
+            m_micProcess = nullptr;
+        }
+        if (m_micLevel > 0.0) {
+            m_micLevel = 0.0;
+            emit micLevelChanged();
+        }
+    });
+
+    QStringList args{QStringLiteral("--format=s16le"), QStringLiteral("--channels=1"),
+                     QStringLiteral("--rate=16000"), QStringLiteral("--latency-msec=40")};
+    if (!m_selectedAudioInput.isEmpty() && !m_selectedAudioInput.at(0).isDigit())
+        args << QStringLiteral("-d") << m_selectedAudioInput;
+    m_micProcess->start(parec, args);
+}
+
+void Backend::stopMicMonitor() {
+    if (m_micProcess) {
+        m_micProcess->disconnect(this);
+        m_micProcess->kill();
+        m_micProcess->deleteLater();
+        m_micProcess = nullptr;
+    }
+    if (m_micLevel > 0.0) {
+        m_micLevel = 0.0;
+        emit micLevelChanged();
+    }
+}
+
+void Backend::testSpeaker() {
+    if (m_testSpeakerProcess) {
+        m_testSpeakerProcess->kill();
+        m_testSpeakerProcess->deleteLater();
+        m_testSpeakerProcess = nullptr;
+    }
+    const QString paplay = QStandardPaths::findExecutable(QStringLiteral("paplay"));
+    if (paplay.isEmpty())
+        return;
+
+    // Synthesize a clean two-tone chime (C5 -> E5, 44.1kHz mono 16-bit PCM).
+    constexpr int sampleRate = 44100;
+    constexpr int noteSamples = sampleRate / 4; // 250ms per tone
+    QByteArray pcm(noteSamples * 2 * 2, Qt::Uninitialized);
+    auto *out = reinterpret_cast<qint16 *>(pcm.data());
+    const double gain = qBound(0.05, m_outputVolume * 0.35, 0.75);
+    const double freqs[2] = {523.25, 659.25};
+    for (int n = 0; n < 2; ++n) {
+        for (int i = 0; i < noteSamples; ++i) {
+            const double t = static_cast<double>(i) / sampleRate;
+            const double env = qMin(1.0, i / 400.0) * qMin(1.0, (noteSamples - i) / 2200.0);
+            const double sample = qSin(2.0 * M_PI * freqs[n] * t) * env * gain;
+            out[n * noteSamples + i] = static_cast<qint16>(qBound(-32767.0, sample * 32767.0, 32767.0));
+        }
+    }
+
+    m_testSpeakerProcess = new QProcess(this);
+    m_speakerTesting = true;
+    emit speakerTestingChanged();
+
+    connect(m_testSpeakerProcess, &QProcess::finished, this, [this] {
+        if (m_testSpeakerProcess) {
+            m_testSpeakerProcess->deleteLater();
+            m_testSpeakerProcess = nullptr;
+        }
+        m_speakerTesting = false;
+        emit speakerTestingChanged();
+    });
+
+    QStringList args{QStringLiteral("--raw"), QStringLiteral("--format=s16le"),
+                     QStringLiteral("--channels=1"), QStringLiteral("--rate=44100")};
+    if (!m_selectedAudioOutput.isEmpty() && !m_selectedAudioOutput.at(0).isDigit())
+        args << QStringLiteral("--device=") + m_selectedAudioOutput;
+    m_testSpeakerProcess->start(paplay, args);
+    m_testSpeakerProcess->write(pcm);
+    m_testSpeakerProcess->closeWriteChannel();
 }
 
 void Backend::loadCodecPreferences() {
