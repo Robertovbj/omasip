@@ -11,10 +11,24 @@ Rectangle {
 
     signal picked(int index)
 
+    function mixColor(base, ink, amount) {
+        return Qt.rgba(
+            base.r + (ink.r - base.r) * amount,
+            base.g + (ink.g - base.g) * amount,
+            base.b + (ink.b - base.b) * amount,
+            1.0
+        )
+    }
+
+    readonly property color selectionColor: theme.colors.selection || mixColor(theme.background, theme.accent, 0.30)
+    readonly property color hoverColor: mixColor(theme.background, theme.accent, 0.22)
+    readonly property color borderColor: mixColor(theme.background, theme.foreground, 0.22)
+    readonly property color mutedColor: mixColor(theme.background, theme.foreground, 0.62)
+
     implicitHeight: 34
-    radius: Math.min(6, theme.radius + 2)
-    color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.05 : 0.06)
-    border.color: activeFocus ? theme.accent : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.10 : 0.10)
+    radius: Math.min(4, theme.radius + 1)
+    color: theme.background
+    border.color: activeFocus ? theme.accent : borderColor
     border.width: activeFocus ? 1.5 : 1
     activeFocusOnTab: true
 
@@ -48,14 +62,14 @@ Rectangle {
 
                 width: (control.width - 6 - Math.max(0, control.options.length - 1) * 2) / Math.max(1, control.options.length)
                 height: parent.height
-                radius: Math.min(4, theme.radius + 1)
+                radius: Math.min(3, theme.radius + 1)
                 color: active
-                    ? theme.accent
+                    ? control.selectionColor
                     : segHover.hovered
-                        ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.07)
+                        ? control.hoverColor
                         : "transparent"
 
-                Behavior on color { ColorAnimation { duration: 140 } }
+                Behavior on color { ColorAnimation { duration: 120 } }
 
                 Label {
                     anchors.centerIn: parent
@@ -63,10 +77,9 @@ Rectangle {
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: segment.modelData
-                    font.pixelSize: 12
-                    font.weight: segment.active ? Font.DemiBold : Font.Medium
-                    color: segment.active ? theme.accentForeground : theme.foreground
-                    opacity: segment.active ? 1.0 : 0.78
+                    font.pixelSize: 13
+                    font.weight: segment.active ? Font.DemiBold : Font.Normal
+                    color: segment.active ? theme.foreground : control.mutedColor
                 }
 
                 HoverHandler {
