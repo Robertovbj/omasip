@@ -19,14 +19,14 @@ AbstractButton {
     bottomInset: 0
     leftInset: 0
     rightInset: 0
-    hoverEnabled: true
     focusPolicy: Qt.TabFocus
 
-    ToolTip.visible: hovered && tooltipText !== ""
+    ToolTip.visible: hoverHandler.hovered && tooltipText !== ""
     ToolTip.text: tooltipText
     ToolTip.delay: 350
 
     HoverHandler {
+        id: hoverHandler
         cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
 
@@ -47,7 +47,7 @@ AbstractButton {
             ? "transparent"
             : control.down
                 ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.20)
-                : control.hovered
+                : hoverHandler.hovered
                     ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
                     : "transparent"
         border.color: control.visualFocus ? theme.accent : "transparent"

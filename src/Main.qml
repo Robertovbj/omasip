@@ -1293,10 +1293,12 @@ ApplicationWindow {
                                                 bottomInset: 0
                                                 leftInset: 0
                                                 rightInset: 0
-                                                hoverEnabled: true
                                                 focusPolicy: Qt.NoFocus
 
-                                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                                HoverHandler {
+                                                    id: dtmfHover
+                                                    cursorShape: Qt.PointingHandCursor
+                                                }
 
                                                 contentItem: ColumnLayout {
                                                     spacing: 0
@@ -1324,7 +1326,7 @@ ApplicationWindow {
                                                     radius: Math.min(8, theme.radius + 3)
                                                     color: dtmfKey.down
                                                         ? win.surfacePressed
-                                                        : dtmfKey.hovered
+                                                        : dtmfHover.hovered
                                                             ? win.surfaceHover
                                                             : theme.background
                                                     border.color: dtmfKey.visualFocus ? theme.accent : win.hairline

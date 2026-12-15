@@ -28,7 +28,6 @@ AbstractButton {
     bottomInset: 0
     leftInset: 0
     rightInset: 0
-    hoverEnabled: true
     focusPolicy: Qt.TabFocus
 
     readonly property color fgColor: !control.enabled
@@ -40,6 +39,7 @@ AbstractButton {
                 : theme.foreground
 
     HoverHandler {
+        id: hoverHandler
         cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
 
@@ -86,23 +86,23 @@ AbstractButton {
                 if (!control.enabled)
                     return Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
                 return control.down ? Qt.darker(theme.accent, 1.12)
-                     : control.hovered ? Qt.lighter(theme.accent, 1.07) : theme.accent
+                     : hoverHandler.hovered ? Qt.lighter(theme.accent, 1.07) : theme.accent
             }
             if (control.danger) {
                 const red = theme.colors.red || "#E53935"
                 return control.down ? Qt.darker(red, 1.15)
-                     : control.hovered ? Qt.lighter(red, 1.08) : red
+                     : hoverHandler.hovered ? Qt.lighter(red, 1.08) : red
             }
             if (control.ghost) {
                 return control.down
                     ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
-                    : control.hovered
+                    : hoverHandler.hovered
                         ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.12)
                         : "transparent"
             }
             return control.down
                 ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.19)
-                : control.hovered
+                : hoverHandler.hovered
                     ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.13)
                     : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.05 : 0.06)
         }
