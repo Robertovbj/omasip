@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  # Arch é a plataforma alvo (Omarchy) e traz as versões que o Omasip usa.
+  arch:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+
+    steps:
+      - name: Instala as dependências
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel cmake git pkgconf curl \
+            qt6-base qt6-declarative qt6-wayland qt6-svg qt6-imageformats \
+            openssl alsa-lib libpulse wayland
+
+      - uses: actions/checkout@v4
+
+      - name: Cache do PJSIP + bcg729
+        id: cache-pjsip
+        uses: actions/cache@v4
+        with:
+          path: build/pjsip
+          key: arch-x64-pjsip-2.15.1-bcg729-1.1.1
+
+      - name: Compila PJSIP + bcg729
+        if: steps.cache-pjsip.outputs.cache-hit != 'true'
+        run: ./bin/build-pjsip
+
+      - name: Testa
+        run: ./bin/test
+
+      - name: Compila
+        run: ./bin/build
+
+  # Compila e confere que o omasip.exe abre no Windows, sem gerar zip nem artefato.
+  windows:
+    uses: ./.github/workflows/windows.yml
+    with:
+      empacotar: false
+
+  # Testa e compila no macOS Intel (com Qt em cache), sem gerar DMG nem artefato.
+  macos:
+    uses: ./.github/workflows/macos.yml
+    with:
+      empacotar: false
+
+  # Compila o APK arm64-v8a do Android, sem subir artefato (isso fica só no release.yml).
+  android:
+    uses: ./.github/workflows/android.yml
+    with:
+      empacotar: false

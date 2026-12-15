@@ -1,0 +1,105 @@
+name: Windows
+
+# Build do Omasip para Windows x64, reaproveitado pelo workflow de release
+# (que anexa o zip portátil). Compila com MinGW UCRT64 do MSYS2.
+on:
+  workflow_call:
+    inputs:
+      empacotar:
+        description: "Gerar zip e subir artefato (usado na release)"
+        required: false
+        type: boolean
+        default: true
+  workflow_dispatch:
+    inputs:
+      empacotar:
+        description: "Gerar zip e subir artefato"
+        required: false
+        type: boolean
+        default: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            zip
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-declarative
+            mingw-w64-ucrt-x86_64-qt6-imageformats
+            mingw-w64-ucrt-x86_64-qt6-svg
+            mingw-w64-ucrt-x86_64-qt6-tools
+
+      - name: Compila
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+          find build -name omasip.exe
+
+      - name: Monta a pasta do pacote
+        run: |
+          versao="$(sed -n 's/.*setApplicationVersion("\([^"]*\)").*/\1/p' src/main.cpp)"
+          pasta="omasip-$versao-windows-x64"
+          exe="$(find build -name omasip.exe | head -n 1)"
+          mkdir -p "dist/$pasta"
+          cp "$exe" "dist/$pasta/"
+
+          deploy="$(command -v windeployqt6 || command -v windeployqt-qt6 || command -v windeployqt)"
+          "$deploy" --release --no-translations --qmldir src "dist/$pasta/omasip.exe"
+
+          find "dist/$pasta/sqldrivers" -name '*.dll' ! -name qsqlite.dll -delete 2>/dev/null || true
+
+          find "dist/$pasta" -name '*.exe' -o -name '*.dll' | while read -r arquivo; do
+            ldd "$arquivo" | awk '/ucrt64/ {print $3}'
+          done | sort -u | while read -r dll; do
+            cp -n "$dll" "dist/$pasta/"
+          done
+
+          printf '[Paths]\nPrefix = .\nBinaries = .\nPlugins = .\nImports = qml\nQmlImports = qml\n' \
+              > "dist/$pasta/qt.conf"
+
+          cp LICENSE "dist/$pasta/"
+          echo "PASTA=$pasta" >> "$GITHUB_ENV"
+
+      - name: Confere que a interface carrega
+        run: |
+          set +e
+          env -i SYSTEMROOT="$SYSTEMROOT" USERNAME="$USERNAME" APPDATA="$APPDATA" \
+              LOCALAPPDATA="$LOCALAPPDATA" USERPROFILE="$USERPROFILE" QT_QUICK_BACKEND=software \
+              /usr/bin/timeout 15 "dist/$PASTA/omasip.exe"
+          codigo=$?
+          set -e
+          if [ "$codigo" -ne 124 ]; then
+            echo "A interface nao ficou de pe (codigo $codigo)." >&2
+            exit 1
+          fi
+
+      - name: Gera o zip (portátil)
+        if: ${{ inputs.empacotar != false }}
+        run: |
+          cd dist
+          zip -qr "$PASTA.zip" "$PASTA"
+          ls -la
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.empacotar != false }}
+        with:
+          name: omasip-windows-x64
+          path: dist/*.zip
+          if-no-files-found: error
+          retention-days: 7

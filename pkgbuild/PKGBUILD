@@ -1,0 +1,35 @@
+# Maintainer: Higor Henrique Prata Gonçalves <higorlhp2@gmail.com>
+
+pkgname=omasip-git
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Softphone SIP de áudio, vídeo e mensagens para o Omarchy (PJSIP + G.729)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/higorhgon/omasip'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-svg' 'qt6-imageformats' 'libsecret' 'openssl' 'alsa-lib' 'libpulse' 'xdg-desktop-portal' 'wayland')
+makedepends=('cmake' 'gcc' 'make' 'git' 'pkgconf' 'curl' 'tar')
+provides=('omasip')
+conflicts=('omasip')
+source=()
+sha256sums=()
+
+# Uma versão por commit, para o arch-repo recompilar a cada mudança.
+pkgver() {
+  cd "$startdir/.."
+  printf "0.1.0.r%s.g%s" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd "$startdir/.."
+  ./bin/build-pjsip
+  ./bin/build
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 build/omasip "$pkgdir/usr/bin/omasip"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 share/omasip.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/omasip.svg"
+  install -Dm644 share/omasip.desktop "$pkgdir/usr/share/applications/omasip.desktop"
+}

@@ -1,0 +1,74 @@
+name: Release
+
+# Disparado à mão: um release é entrega, não algo para sair a cada push.
+# Gera o AppImage, o pacote do Windows, o DMG do macOS Intel e o APK do Android em paralelo.
+# Publica os arquivos e o SHA256SUMS quando os quatro builds passarem.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (em branco usa v<versão do main.cpp>)"
+        required: false
+        type: string
+      prerelease:
+        description: "Marcar como pré-lançamento"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    uses: ./.github/workflows/appimage.yml
+    with:
+      tag: ${{ inputs.tag }}
+
+  windows:
+    uses: ./.github/workflows/windows.yml
+
+  macos:
+    uses: ./.github/workflows/macos.yml
+
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
+  publicar:
+    needs: [linux, windows, macos, android]
+    runs-on: ubuntu-24.04
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: omasip-*
+          path: dist
+          merge-multiple: true
+
+      - name: Calcula o SHA256
+        run: |
+          cd dist
+          ls -la
+          sha256sum omasip-* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publica na release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.linux.outputs.tag }}
+          VERSAO: ${{ needs.linux.outputs.versao }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            extra=""
+            [ "$PRERELEASE" = "true" ] && extra="--prerelease"
+            gh release create "$TAG" dist/* \
+              --target "$GITHUB_SHA" \
+              --title "Omasip $VERSAO" \
+              --generate-notes \
+              $extra
+          fi

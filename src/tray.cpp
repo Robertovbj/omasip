@@ -1,13 +1,16 @@
 #include "tray.h"
 
 #include <QCoreApplication>
+#ifdef OMASIP_HAS_DBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
+#endif
 
 TrayIcon::TrayIcon(QObject *parent)
     : QObject(parent),
       m_serviceName(QStringLiteral("org.kde.StatusNotifierItem-%1-1").arg(QCoreApplication::applicationPid())) {
+#ifdef OMASIP_HAS_DBUS
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected())
         return;
@@ -18,14 +21,17 @@ TrayIcon::TrayIcon(QObject *parent)
         m_registered = true;
         registerWithWatcher();
     }
+#endif
 }
 
 TrayIcon::~TrayIcon() {
+#ifdef OMASIP_HAS_DBUS
     if (!m_registered)
         return;
     QDBusConnection bus = QDBusConnection::sessionBus();
     bus.unregisterObject(QStringLiteral("/StatusNotifierItem"));
     bus.unregisterService(m_serviceName);
+#endif
 }
 
 void TrayIcon::setStatusText(const QString &status, const QString &tooltip) {
@@ -52,9 +58,11 @@ void TrayIcon::ContextMenu(int, int) {
 }
 
 void TrayIcon::registerWithWatcher() {
+#ifdef OMASIP_HAS_DBUS
     QDBusMessage call = QDBusMessage::createMethodCall(
         QStringLiteral("org.kde.StatusNotifierWatcher"), QStringLiteral("/StatusNotifierWatcher"),
         QStringLiteral("org.kde.StatusNotifierWatcher"), QStringLiteral("RegisterStatusNotifierItem"));
     call << m_serviceName;
     QDBusConnection::sessionBus().asyncCall(call);
+#endif
 }

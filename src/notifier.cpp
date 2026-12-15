@@ -1,5 +1,6 @@
 #include "notifier.h"
 
+#ifdef OMASIP_HAS_DBUS
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -59,6 +60,11 @@ void Notifier::close(const QString &key) {
     call << id;
     QDBusConnection::sessionBus().asyncCall(call);
 }
+#else
+Notifier::Notifier(QObject *parent) : QObject(parent) {}
+void Notifier::notify(const QString &, const QString &, const QString &, bool) {}
+void Notifier::close(const QString &) {}
+#endif
 
 void Notifier::onActionInvoked(uint id, const QString &) {
     if (m_keys.contains(id))
