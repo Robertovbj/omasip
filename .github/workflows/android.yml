@@ -38,21 +38,25 @@ jobs:
           aqt install-qt linux desktop 6.10.3 linux_gcc_64 -O "$HOME/Qt"
           aqt install-qt linux android 6.10.3 android_arm64_v8a -O "$HOME/Qt" -m qtimageformats
 
-      - name: Instala Android SDK platform e NDK
+      - name: Instala Android SDK platform e NDK 27
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          NDK_PKG=$("$SDK/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null \
-            | grep -oE 'ndk[;/][0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1 | tr '/' ';')
+          NDK_27=$(find "$SDK/ndk" -maxdepth 1 -mindepth 1 -type d -name '27.*' 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$NDK_27" ]; then
+            NDK_PKG="ndk;27.2.12479018"
+          else
+            NDK_PKG=""
+          fi
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-35" \
             "build-tools;35.0.0" \
-            "$NDK_PKG"
+            ${NDK_PKG:+"$NDK_PKG"}
 
       - name: Compila o APK (arm64-v8a)
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          NDK_DIR=$(find "$SDK/ndk" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          NDK_DIR=$(find "$SDK/ndk" -maxdepth 1 -mindepth 1 -type d -name '27.*' | sort -V | tail -n 1)
           QT_HOST="$HOME/Qt/6.10.3/gcc_64"
           QT_ANDROID="$HOME/Qt/6.10.3/android_arm64_v8a"
           "$QT_ANDROID/bin/qt-cmake" -S . -B build/android-arm64-v8a -G Ninja \
