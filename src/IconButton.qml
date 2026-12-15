@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 
-// Compact icon-only action button with smooth hover surface, pointer cursor,
-// tooltip, and visible keyboard focus ring.
-Button {
+// Compact icon-only action button built on AbstractButton (avoiding Material
+// Button's 64px minimum width inset) so the hover surface centers squarely
+// around the icon.
+AbstractButton {
     id: control
 
     required property string iconName
@@ -14,6 +15,10 @@ Button {
     implicitWidth: 32
     implicitHeight: 32
     padding: 0
+    topInset: 0
+    bottomInset: 0
+    leftInset: 0
+    rightInset: 0
     focusPolicy: Qt.TabFocus
 
     ToolTip.visible: hovered && tooltipText !== ""
@@ -38,9 +43,9 @@ Button {
     background: Rectangle {
         radius: Math.min(6, theme.radius + 2)
         color: control.down
-            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+            ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
             : control.hovered
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.09)
                 : "transparent"
         border.color: control.visualFocus ? theme.accent : "transparent"
         border.width: control.visualFocus ? 1.5 : 0

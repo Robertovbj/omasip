@@ -45,6 +45,7 @@
     "No SIP accounts configured yet": "لم يتم إعداد أي حساب SIP بعد",
     "No SIP messages yet": "لا توجد رسائل SIP بعد",
     "No contacts yet": "لا توجد جهات اتصال بعد",
+    "No devices detected": "لم يتم العثور على أجهزة",
     "No recent calls": "لا توجد مكالمات حديثة",
     "Notes (optional)": "ملاحظات (اختياري)",
     "Offline": "غير متصل",

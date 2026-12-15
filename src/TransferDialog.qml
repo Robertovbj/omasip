@@ -3,13 +3,13 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-Dialog {
+Popup {
     id: root
     anchors.centerIn: Overlay.overlay
     modal: true
     focus: true
-    title: qsTr("Transfer Call")
-    standardButtons: Dialog.Cancel
+    padding: 24
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -17,30 +17,62 @@ Dialog {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
 
     onOpened: {
         targetField.text = ""
-        targetField.forceActiveFocus()
+        targetField.forceInputFocus()
+    }
+
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.light ? 0.35 : 0.62)
     }
 
     background: Rectangle {
         color: theme.background
-        border.color: theme.colors.muted || theme.foreground
+        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
         border.width: 1
-        radius: theme.radius
+        radius: Math.min(10, theme.radius + 4)
     }
 
     contentItem: ColumnLayout {
-        implicitWidth: 360
-        spacing: 12
+        implicitWidth: 380
+        spacing: 14
         LayoutMirroring.enabled: root.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        TextField {
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            AppIcon {
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                name: "transfer"
+                color: theme.accent
+            }
+            Label {
+                text: qsTr("Transfer Call")
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                Layout.fillWidth: true
+            }
+            IconButton {
+                iconName: "close"
+                iconSize: 15
+                onClicked: root.close()
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: root.hairline
+        }
+
+        AppTextField {
             id: targetField
             Layout.fillWidth: true
-            placeholderText: qsTr("Extension or SIP URI")
-            Material.roundedScale: theme.radius
+            label: qsTr("Extension or SIP URI")
             onAccepted: {
                 if (text.trim() !== "") {
                     backend.blindTransfer(text)
@@ -52,16 +84,12 @@ Dialog {
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
-            Button {
-                highlighted: true
+            AppButton {
+                primary: true
+                iconName: "transfer"
+                implicitHeight: 38
                 enabled: targetField.text.trim() !== ""
-                Material.roundedScale: theme.radius
-                contentItem: Label {
-                    text: qsTr("Transfer")
-                    color: parent.enabled ? theme.accentForeground : (theme.colors.muted || theme.foreground)
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                text: qsTr("Transfer")
                 onClicked: {
                     backend.blindTransfer(targetField.text)
                     root.close()

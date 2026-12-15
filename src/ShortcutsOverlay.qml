@@ -18,6 +18,10 @@ Popup {
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
 
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.light ? 0.35 : 0.62)
+    }
+
     background: Rectangle {
         color: theme.background
         border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)

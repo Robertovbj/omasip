@@ -3,13 +3,13 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-Dialog {
+Popup {
     id: root
     anchors.centerIn: Overlay.overlay
     modal: true
     focus: true
-    title: qsTr("SIP Accounts")
-    standardButtons: Dialog.Close
+    padding: 24
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -17,6 +17,8 @@ Dialog {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
+    readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
     property string editingId: ""
 
     function resetForm() {
@@ -47,25 +49,59 @@ Dialog {
         autoRegCheck.checked = acc.autoRegister
     }
 
-    onOpened: usernameField.forceActiveFocus()
+    onOpened: usernameField.forceInputFocus()
+
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.light ? 0.35 : 0.62)
+    }
 
     background: Rectangle {
         color: theme.background
-        border.color: theme.colors.muted || theme.foreground
+        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
         border.width: 1
-        radius: theme.radius
+        radius: Math.min(10, theme.radius + 4)
     }
 
     contentItem: ColumnLayout {
         implicitWidth: 560
-        spacing: 14
+        spacing: 16
         LayoutMirroring.enabled: root.rightToLeft
         LayoutMirroring.childrenInherit: true
 
+        // Modal header
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            AppIcon {
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                name: "account"
+                color: theme.accent
+            }
+            Label {
+                text: qsTr("SIP Accounts")
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                Layout.fillWidth: true
+            }
+            IconButton {
+                iconName: "close"
+                iconSize: 15
+                onClicked: root.close()
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: root.hairline
+        }
+
+        // Configured accounts list
         ListView {
             id: accountList
             Layout.fillWidth: true
-            Layout.preferredHeight: Math.min(180, Math.max(56, count * 54))
+            Layout.preferredHeight: count === 0 ? 52 : Math.min(180, count * 56)
             clip: true
             spacing: 6
             model: backend.accounts
@@ -73,17 +109,19 @@ Dialog {
             delegate: Rectangle {
                 required property var modelData
                 width: ListView.view.width
-                height: 48
-                radius: Math.min(4, theme.radius)
-                color: modelData.active ? (theme.colors.selection || theme.background) : "transparent"
-                border.color: theme.colors.muted || theme.foreground
+                height: 50
+                radius: Math.min(6, theme.radius + 2)
+                color: modelData.active
+                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                    : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
+                border.color: modelData.active ? theme.accent : root.hairline
                 border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    spacing: 8
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 8
+                    spacing: 10
 
                     Rectangle {
                         Layout.preferredWidth: 10
@@ -92,130 +130,154 @@ Dialog {
                         color: modelData.state === "registered"
                             ? (theme.colors.green || "#4CAF50")
                             : modelData.state === "failed"
-                                ? (theme.colors.red || "#F44336")
-                                : (theme.colors.muted || theme.foreground)
+                                ? (theme.colors.red || "#E53935")
+                                : root.mutedText
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 0
+                        spacing: 1
                         Label {
                             text: modelData.displayName !== "" ? modelData.displayName : modelData.aor
-                            font.bold: true
+                            font.weight: Font.DemiBold
+                            font.pixelSize: 13
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                         Label {
                             text: modelData.aor + " · " + modelData.transport.toUpperCase()
                             font.pixelSize: 11
-                            color: theme.colors.muted || theme.foreground
+                            color: root.mutedText
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                     }
 
-                    Button {
+                    AppButton {
                         text: modelData.active ? qsTr("Active") : qsTr("Use")
                         enabled: !modelData.active
-                        flat: true
-                        Material.roundedScale: theme.radius
+                        ghost: true
+                        implicitHeight: 32
                         onClicked: backend.setActiveAccount(modelData.id)
                     }
-                    Button {
-                        text: qsTr("Edit")
-                        flat: true
-                        Material.roundedScale: theme.radius
+                    IconButton {
+                        iconName: "edit"
+                        tooltipText: qsTr("Edit")
                         onClicked: root.loadAccount(modelData)
                     }
-                    Button {
-                        text: qsTr("Remove")
-                        flat: true
-                        Material.roundedScale: theme.radius
+                    IconButton {
+                        iconName: "trash"
+                        tooltipText: qsTr("Remove")
+                        iconColor: theme.colors.red || "#E53935"
                         onClicked: backend.deleteAccount(modelData.id)
                     }
                 }
             }
 
-            Label {
-                anchors.centerIn: parent
+            Rectangle {
+                anchors.fill: parent
                 visible: accountList.count === 0
-                text: qsTr("No SIP accounts configured yet")
-                color: theme.colors.muted || theme.foreground
+                radius: Math.min(6, theme.radius + 2)
+                color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.03)
+                border.color: root.hairline
+                border.width: 1
+
+                Label {
+                    anchors.centerIn: parent
+                    text: qsTr("No SIP accounts configured yet")
+                    font.pixelSize: 13
+                    color: root.mutedText
+                }
             }
         }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: theme.colors.muted || theme.foreground
-            opacity: 0.3
-        }
-
+        // Form fields with explicit labels
         GridLayout {
             Layout.fillWidth: true
             columns: 2
-            columnSpacing: 10
-            rowSpacing: 6
+            columnSpacing: 14
+            rowSpacing: 12
 
-            TextField {
+            AppTextField {
                 id: displayNameField
                 Layout.fillWidth: true
-                placeholderText: qsTr("Display name")
-                Material.roundedScale: theme.radius
+                label: qsTr("Display name")
             }
-            TextField {
+            AppTextField {
                 id: usernameField
                 objectName: "accountUsernameField"
                 Layout.fillWidth: true
-                placeholderText: qsTr("Extension / Username")
-                Material.roundedScale: theme.radius
+                label: qsTr("Extension / Username")
             }
-            TextField {
+            AppTextField {
                 id: domainField
                 objectName: "accountDomainField"
                 Layout.fillWidth: true
-                placeholderText: qsTr("SIP server / Domain")
-                Material.roundedScale: theme.radius
+                label: qsTr("SIP server / Domain")
             }
-            TextField {
+            AppTextField {
                 id: passwordField
                 Layout.fillWidth: true
-                placeholderText: qsTr("Password (stored in keyring)")
+                label: qsTr("Password (stored in keyring)")
                 echoMode: TextInput.Password
-                Material.roundedScale: theme.radius
             }
-            ComboBox {
-                id: transportBox
+
+            ColumnLayout {
                 Layout.fillWidth: true
-                model: ["UDP", "TCP", "TLS"]
-                Material.roundedScale: theme.radius
-                onCurrentIndexChanged: {
-                    if (portField.text === "5060" || portField.text === "5061")
-                        portField.text = currentIndex === 2 ? "5061" : "5060"
+                spacing: 5
+                Label {
+                    text: "UDP / TCP / TLS"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: root.mutedText
+                }
+                ComboBox {
+                    id: transportBox
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    model: ["UDP", "TCP", "TLS"]
+                    Material.roundedScale: theme.radius
+                    onCurrentIndexChanged: {
+                        if (portField.text === "5060" || portField.text === "5061")
+                            portField.text = currentIndex === 2 ? "5061" : "5060"
+                    }
                 }
             }
-            TextField {
+
+            AppTextField {
                 id: portField
                 Layout.fillWidth: true
-                placeholderText: qsTr("Port")
+                label: qsTr("Port")
                 text: "5060"
-                Material.roundedScale: theme.radius
             }
-            TextField {
+
+            AppTextField {
                 id: proxyField
                 Layout.fillWidth: true
-                placeholderText: qsTr("Outbound proxy (optional)")
-                Material.roundedScale: theme.radius
+                label: qsTr("Outbound proxy (optional)")
             }
-            ComboBox {
-                id: srtpBox
+
+            ColumnLayout {
                 Layout.fillWidth: true
-                model: [qsTr("SRTP disabled"), qsTr("SRTP optional"), qsTr("SRTP mandatory")]
-                currentIndex: 1
-                Material.roundedScale: theme.radius
+                spacing: 5
+                Label {
+                    text: "SRTP"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: root.mutedText
+                }
+                ComboBox {
+                    id: srtpBox
+                    Layout.fillWidth: true
+                    implicitHeight: 38
+                    model: [qsTr("SRTP disabled"), qsTr("SRTP optional"), qsTr("SRTP mandatory")]
+                    currentIndex: 1
+                    Material.roundedScale: theme.radius
+                }
             }
         }
 
+        // Action row
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
@@ -226,23 +288,18 @@ Dialog {
                 checked: true
                 Layout.fillWidth: true
             }
-            Button {
+            AppButton {
                 text: qsTr("Clear")
-                flat: true
-                Material.roundedScale: theme.radius
+                ghost: true
+                implicitHeight: 38
                 onClicked: root.resetForm()
             }
-            Button {
+            AppButton {
                 objectName: "saveAccountButton"
-                highlighted: true
+                primary: true
+                implicitHeight: 38
                 enabled: usernameField.text.trim() !== "" && domainField.text.trim() !== ""
-                Material.roundedScale: theme.radius
-                contentItem: Label {
-                    text: root.editingId === "" ? qsTr("Add account") : qsTr("Save account")
-                    color: parent.enabled ? theme.accentForeground : (theme.colors.muted || theme.foreground)
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                text: root.editingId === "" ? qsTr("Add account") : qsTr("Save account")
                 onClicked: {
                     const transports = ["udp", "tcp", "tls"]
                     const srtps = ["disabled", "optional", "mandatory"]

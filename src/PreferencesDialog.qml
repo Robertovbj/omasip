@@ -3,13 +3,13 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-Dialog {
+Popup {
     id: root
     anchors.centerIn: Overlay.overlay
     modal: true
     focus: true
-    title: qsTr("Audio & Video Devices")
-    standardButtons: Dialog.Close
+    padding: 24
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -17,6 +17,8 @@ Dialog {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
+    readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
 
     function indexForId(list, id) {
         for (let i = 0; i < list.length; ++i) {
@@ -26,32 +28,67 @@ Dialog {
         return 0
     }
 
-    background: Rectangle {
-        color: theme.background
-        border.color: theme.colors.muted || theme.foreground
-        border.width: 1
-        radius: theme.radius
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.light ? 0.35 : 0.62)
     }
 
-    contentItem: Item {
+    background: Rectangle {
+        color: theme.background
+        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
+        border.width: 1
+        radius: Math.min(10, theme.radius + 4)
+    }
+
+    contentItem: ColumnLayout {
         implicitWidth: 440
-        implicitHeight: prefsCol.implicitHeight
+        spacing: 14
         LayoutMirroring.enabled: root.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        ColumnLayout {
-            id: prefsCol
-            anchors.left: parent.left
-            anchors.right: parent.right
-            spacing: 12
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            AppIcon {
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                name: "settings"
+                color: theme.accent
+            }
+            Label {
+                text: qsTr("Audio & Video Devices")
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                Layout.fillWidth: true
+            }
+            IconButton {
+                iconName: "close"
+                iconSize: 15
+                onClicked: root.close()
+            }
+        }
 
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: root.hairline
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 5
             Label {
                 text: qsTr("Microphone")
-                font.bold: true
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: root.mutedText
             }
             ComboBox {
                 Layout.fillWidth: true
-                model: backend.audioInputDevices
+                implicitHeight: 38
+                enabled: backend.audioInputDevices.length > 0
+                model: backend.audioInputDevices.length > 0
+                    ? backend.audioInputDevices
+                    : [{ id: "", name: qsTr("No devices detected") }]
                 textRole: "name"
                 currentIndex: root.indexForId(backend.audioInputDevices, backend.selectedAudioInput)
                 Material.roundedScale: theme.radius
@@ -60,14 +97,24 @@ Dialog {
                         backend.setAudioInput(backend.audioInputDevices[idx].id)
                 }
             }
+        }
 
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 5
             Label {
                 text: qsTr("Speaker / Headset")
-                font.bold: true
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: root.mutedText
             }
             ComboBox {
                 Layout.fillWidth: true
-                model: backend.audioOutputDevices
+                implicitHeight: 38
+                enabled: backend.audioOutputDevices.length > 0
+                model: backend.audioOutputDevices.length > 0
+                    ? backend.audioOutputDevices
+                    : [{ id: "", name: qsTr("No devices detected") }]
                 textRole: "name"
                 currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
                 Material.roundedScale: theme.radius
@@ -76,14 +123,24 @@ Dialog {
                         backend.setAudioOutput(backend.audioOutputDevices[idx].id)
                 }
             }
+        }
 
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 5
             Label {
                 text: qsTr("Camera")
-                font.bold: true
+                font.pixelSize: 12
+                font.weight: Font.Medium
+                color: root.mutedText
             }
             ComboBox {
                 Layout.fillWidth: true
-                model: backend.videoCaptureDevices
+                implicitHeight: 38
+                enabled: backend.videoCaptureDevices.length > 0
+                model: backend.videoCaptureDevices.length > 0
+                    ? backend.videoCaptureDevices
+                    : [{ id: "", name: qsTr("No devices detected") }]
                 textRole: "name"
                 currentIndex: root.indexForId(backend.videoCaptureDevices, backend.selectedVideoDevice)
                 Material.roundedScale: theme.radius
@@ -92,22 +149,28 @@ Dialog {
                         backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
                 }
             }
+        }
 
-            RowLayout {
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: root.hairline
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            Label {
+                text: qsTr("SIP engine: %1").arg(backend.engineName)
+                font.pixelSize: 12
+                color: root.mutedText
                 Layout.fillWidth: true
-                spacing: 10
-                Label {
-                    text: qsTr("SIP engine: %1").arg(backend.engineName)
-                    color: theme.colors.muted || theme.foreground
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                }
-                Button {
-                    text: qsTr("Refresh")
-                    flat: true
-                    Material.roundedScale: theme.radius
-                    onClicked: backend.refreshDevices()
-                }
+                elide: Text.ElideRight
+            }
+            AppButton {
+                text: qsTr("Refresh")
+                implicitHeight: 36
+                onClicked: backend.refreshDevices()
             }
         }
     }

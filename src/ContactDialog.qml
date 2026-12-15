@@ -3,13 +3,13 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
-Dialog {
+Popup {
     id: root
     anchors.centerIn: Overlay.overlay
     modal: true
     focus: true
-    title: editingId > 0 ? qsTr("Edit Contact") : qsTr("New Contact")
-    standardButtons: Dialog.Cancel
+    padding: 24
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
@@ -17,6 +17,7 @@ Dialog {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
+    readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
     property int editingId: -1
 
     function openNew(prefillUri) {
@@ -39,65 +40,90 @@ Dialog {
         open()
     }
 
-    onOpened: nameField.forceActiveFocus()
+    onOpened: nameField.forceInputFocus()
+
+    Overlay.modal: Rectangle {
+        color: Qt.rgba(0, 0, 0, theme.light ? 0.35 : 0.62)
+    }
 
     background: Rectangle {
         color: theme.background
-        border.color: theme.colors.muted || theme.foreground
+        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
         border.width: 1
-        radius: theme.radius
+        radius: Math.min(10, theme.radius + 4)
     }
 
     contentItem: ColumnLayout {
-        implicitWidth: 380
-        spacing: 10
+        implicitWidth: 400
+        spacing: 14
         LayoutMirroring.enabled: root.rightToLeft
         LayoutMirroring.childrenInherit: true
 
-        TextField {
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            AppIcon {
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                name: "users"
+                color: theme.accent
+            }
+            Label {
+                text: root.editingId > 0 ? qsTr("Edit Contact") : qsTr("New Contact")
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                Layout.fillWidth: true
+            }
+            IconButton {
+                iconName: "close"
+                iconSize: 15
+                onClicked: root.close()
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: root.hairline
+        }
+
+        AppTextField {
             id: nameField
             objectName: "contactNameField"
             Layout.fillWidth: true
-            placeholderText: qsTr("Name")
-            Material.roundedScale: theme.radius
+            label: qsTr("Name")
         }
-        TextField {
+        AppTextField {
             id: uriField
             objectName: "contactUriField"
             Layout.fillWidth: true
-            placeholderText: qsTr("SIP URI or extension (e.g. 1002)")
-            Material.roundedScale: theme.radius
+            label: qsTr("SIP URI or extension (e.g. 1002)")
         }
-        TextField {
+        AppTextField {
             id: extensionField
             Layout.fillWidth: true
-            placeholderText: qsTr("Short extension (optional)")
-            Material.roundedScale: theme.radius
+            label: qsTr("Short extension (optional)")
         }
-        TextField {
+        AppTextField {
             id: notesField
             Layout.fillWidth: true
-            placeholderText: qsTr("Notes (optional)")
-            Material.roundedScale: theme.radius
+            label: qsTr("Notes (optional)")
         }
+
         RowLayout {
             Layout.fillWidth: true
+            spacing: 10
             CheckBox {
                 id: favoriteCheck
                 text: qsTr("Favorite")
                 Layout.fillWidth: true
             }
-            Button {
+            AppButton {
                 objectName: "saveContactButton"
-                highlighted: true
+                primary: true
+                implicitHeight: 38
                 enabled: uriField.text.trim() !== ""
-                Material.roundedScale: theme.radius
-                contentItem: Label {
-                    text: qsTr("Save")
-                    color: parent.enabled ? theme.accentForeground : (theme.colors.muted || theme.foreground)
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
+                text: qsTr("Save")
                 onClicked: {
                     backend.saveContact(
                         root.editingId,
