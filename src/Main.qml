@@ -2074,11 +2074,13 @@ ApplicationWindow {
                             AppIcon {
                                 Layout.preferredWidth: 12
                                 Layout.preferredHeight: 12
+                                Layout.alignment: Qt.AlignVCenter
                                 name: backend.callMuted ? "mic-off" : "mic"
                                 color: backend.callMuted ? win.statusRed : win.mutedText
                             }
                             Label {
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                                 text: win.deviceNameById(backend.audioInputDevices, backend.selectedAudioInput, qsTr("No devices detected"))
                                 font.pixelSize: 11
                                 color: win.mutedText
@@ -2086,6 +2088,7 @@ ApplicationWindow {
                                 verticalAlignment: Text.AlignVCenter
                             }
                             Label {
+                                Layout.alignment: Qt.AlignVCenter
                                 text: Math.round(backend.inputVolume * 100) + "%"
                                 font.pixelSize: 10
                                 font.family: "monospace"
@@ -2139,11 +2142,13 @@ ApplicationWindow {
                             AppIcon {
                                 Layout.preferredWidth: 12
                                 Layout.preferredHeight: 12
+                                Layout.alignment: Qt.AlignVCenter
                                 name: "speaker"
                                 color: win.mutedText
                             }
                             Label {
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                                 text: win.deviceNameById(backend.audioOutputDevices, backend.selectedAudioOutput, qsTr("No devices detected"))
                                 font.pixelSize: 11
                                 color: win.mutedText
@@ -2151,6 +2156,7 @@ ApplicationWindow {
                                 verticalAlignment: Text.AlignVCenter
                             }
                             Label {
+                                Layout.alignment: Qt.AlignVCenter
                                 text: Math.round(backend.outputVolume * 100) + "%"
                                 font.pixelSize: 10
                                 font.family: "monospace"

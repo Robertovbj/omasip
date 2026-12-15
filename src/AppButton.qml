@@ -39,30 +39,39 @@ AbstractButton {
         cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     }
 
-    contentItem: RowLayout {
-        id: contentRow
-        spacing: 7
-        Item { Layout.fillWidth: true }
-        AppIcon {
-            visible: control.iconName !== ""
-            Layout.preferredWidth: control.iconSize
-            Layout.preferredHeight: control.iconSize
-            Layout.alignment: Qt.AlignVCenter
-            name: control.iconName
-            color: control.fgColor
-            opacity: control.enabled ? 1.0 : 0.5
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: contentRow.implicitHeight
+
+        Row {
+            id: contentRow
+            anchors.centerIn: parent
+            spacing: 7
+
+            AppIcon {
+                visible: control.iconName !== ""
+                width: control.iconSize
+                height: control.iconSize
+                anchors.verticalCenter: parent.verticalCenter
+                name: control.iconName
+                color: control.fgColor
+                opacity: control.enabled ? 1.0 : 0.5
+            }
+            Label {
+                visible: control.text !== ""
+                width: Math.min(implicitWidth, Math.max(20, control.availableWidth - (control.iconName !== "" ? control.iconSize + contentRow.spacing : 0)))
+                anchors.verticalCenter: parent.verticalCenter
+                text: control.text
+                font.pixelSize: 13
+                font.weight: control.primary || control.danger ? Font.DemiBold : Font.Medium
+                color: control.fgColor
+                opacity: control.enabled ? 1.0 : 0.55
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+                topPadding: 0
+                bottomPadding: 0
+            }
         }
-        Label {
-            visible: control.text !== ""
-            text: control.text
-            font.pixelSize: 13
-            font.weight: control.primary || control.danger ? Font.DemiBold : Font.Medium
-            color: control.fgColor
-            opacity: control.enabled ? 1.0 : 0.55
-            elide: Text.ElideRight
-            Layout.alignment: Qt.AlignVCenter
-        }
-        Item { Layout.fillWidth: true }
     }
 
     background: Rectangle {
