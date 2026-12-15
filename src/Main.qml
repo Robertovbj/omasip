@@ -13,6 +13,25 @@ ApplicationWindow {
     title: "Omasip"
     color: theme.background
 
+    // Closing the window follows the user's preference (default: stay alive
+    // in the system tray so incoming SIP calls keep arriving). Only Ctrl+Q or
+    // the dedicated Quit button exits explicitly.
+    onClosing: close => {
+        if (backend.closeAction === "minimize") {
+            close.accepted = false
+            win.showMinimized()
+        } else if (backend.closeAction === "tray") {
+            close.accepted = false
+            win.hide()
+        } else {
+            Qt.exit(0)
+        }
+    }
+
+    function quitApp() {
+        Qt.exit(0)
+    }
+
     Material.theme: theme.light ? Material.Light : Material.Dark
     Material.accent: theme.accent
     Material.background: theme.background
@@ -111,7 +130,7 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+N"; onActivated: contactDialog.openNew("") }
     Shortcut { sequence: "Ctrl+A"; onActivated: accountsDialog.open() }
     Shortcut { sequence: "Ctrl+O"; onActivated: preferencesDialog.open() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: win.quitApp() }
 
     Shortcut { sequence: "Alt+1"; enabled: !win.dialogOpen; onActivated: win.sidebarTab = 0 }
     Shortcut { sequence: "Alt+2"; enabled: !win.dialogOpen; onActivated: win.sidebarTab = 1 }
@@ -176,7 +195,6 @@ ApplicationWindow {
             }
         }
     }
-    Shortcut { sequence: "Q"; enabled: !win.typing && !backend.inCall; onActivated: Qt.quit() }
 
     Item {
         anchors.fill: parent
@@ -587,6 +605,12 @@ ApplicationWindow {
                                 iconName: "keyboard"
                                 tooltipText: qsTr("Keyboard shortcuts")
                                 onClicked: shortcutsOverlay.open()
+                            }
+                            IconButton {
+                                objectName: "quitButton"
+                                iconName: "power"
+                                tooltipText: qsTr("Quit Omasip")
+                                onClicked: win.quitApp()
                             }
                         }
 

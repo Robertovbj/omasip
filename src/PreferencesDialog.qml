@@ -85,13 +85,13 @@ Popup {
                 ? (micSelect.interactive ? micSelect.focusTarget
                    : speakerSelect.interactive ? speakerSelect.focusTarget
                    : cameraSelect.interactive ? cameraSelect.focusTarget
-                   : refreshBtn)
+                   : closeActionSelect.focusTarget)
                 : (root.currentTab === 1 ? codecList : null)
         }
 
         StackLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 300
+            Layout.preferredHeight: 356
             currentIndex: root.currentTab
 
             // Tab 0: Audio & Video Devices
@@ -111,7 +111,7 @@ Popup {
                         navUp: prefsTabs
                         navDown: speakerSelect.interactive ? speakerSelect.focusTarget
                                : cameraSelect.interactive ? cameraSelect.focusTarget
-                               : refreshBtn
+                               : closeActionSelect.focusTarget
                         onActivated: idx => {
                             if (idx >= 0 && idx < backend.audioInputDevices.length)
                                 backend.setAudioInput(backend.audioInputDevices[idx].id)
@@ -127,7 +127,7 @@ Popup {
                         emptyText: qsTr("No devices detected")
                         currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
                         navUp: micSelect.interactive ? micSelect.focusTarget : prefsTabs
-                        navDown: cameraSelect.interactive ? cameraSelect.focusTarget : refreshBtn
+                        navDown: cameraSelect.interactive ? cameraSelect.focusTarget : closeActionSelect.focusTarget
                         onActivated: idx => {
                             if (idx >= 0 && idx < backend.audioOutputDevices.length)
                                 backend.setAudioOutput(backend.audioOutputDevices[idx].id)
@@ -145,10 +145,34 @@ Popup {
                         navUp: speakerSelect.interactive ? speakerSelect.focusTarget
                              : micSelect.interactive ? micSelect.focusTarget
                              : prefsTabs
-                        navDown: refreshBtn
+                        navDown: closeActionSelect.focusTarget
                         onActivated: idx => {
                             if (idx >= 0 && idx < backend.videoCaptureDevices.length)
                                 backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
+                        }
+                    }
+
+                    AppSelect {
+                        id: closeActionSelect
+                        objectName: "closeActionSelect"
+                        Layout.fillWidth: true
+                        label: qsTr("When closing the window")
+                        options: [
+                            { id: "tray", name: qsTr("Keep running in tray") },
+                            { id: "minimize", name: qsTr("Minimize window") },
+                            { id: "quit", name: qsTr("Quit Omasip") }
+                        ]
+                        textRole: "name"
+                        currentIndex: Math.max(0, ["tray", "minimize", "quit"].indexOf(backend.closeAction))
+                        navUp: cameraSelect.interactive ? cameraSelect.focusTarget
+                             : speakerSelect.interactive ? speakerSelect.focusTarget
+                             : micSelect.interactive ? micSelect.focusTarget
+                             : prefsTabs
+                        navDown: refreshBtn
+                        onActivated: idx => {
+                            const actions = ["tray", "minimize", "quit"]
+                            if (idx >= 0 && idx < actions.length)
+                                backend.closeAction = actions[idx]
                         }
                     }
 
@@ -344,10 +368,7 @@ Popup {
                 visible: root.currentTab === 0
                 text: qsTr("Refresh")
                 implicitHeight: 36
-                KeyNavigation.up: cameraSelect.interactive ? cameraSelect.focusTarget
-                                : speakerSelect.interactive ? speakerSelect.focusTarget
-                                : micSelect.interactive ? micSelect.focusTarget
-                                : prefsTabs
+                KeyNavigation.up: closeActionSelect.focusTarget
                 onClicked: backend.refreshDevices()
             }
         }

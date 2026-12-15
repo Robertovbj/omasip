@@ -19,6 +19,9 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName("omasip");
     app.setApplicationVersion("0.1.0");
+    // Keep Omasip alive in the system tray when the window is closed so
+    // SIP registration stays active and incoming calls still arrive.
+    app.setQuitOnLastWindowClosed(false);
 
     // Matches the window to omasip.desktop, so the compositor (Wayland app_id)
     // and the launcher pick up the installed icon. The compiled-in copy covers
@@ -49,7 +52,10 @@ int main(int argc, char *argv[]) {
 
     if (auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().constFirst())) {
         QObject::connect(&backend, &Backend::raiseWindowRequested, window, [window] {
-            window->show();
+            if (window->visibility() == QWindow::Minimized)
+                window->showNormal();
+            else
+                window->show();
             window->raise();
             window->requestActivate();
         });

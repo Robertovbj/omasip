@@ -31,6 +31,13 @@ void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, con
     m_secretStore = secretStore ? secretStore : new SecretStore(this);
 
     if (enableDesktopServices) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        const QString savedClose = settings.value(QStringLiteral("window/closeAction"), QStringLiteral("tray")).toString();
+        if (savedClose == QStringLiteral("tray") || savedClose == QStringLiteral("minimize")
+            || savedClose == QStringLiteral("quit")) {
+            m_closeAction = savedClose;
+        }
+
         m_notifier = std::make_unique<Notifier>(this);
         connect(m_notifier.get(), &Notifier::activated, this, [this](const QString &key) {
             emit raiseWindowRequested();
@@ -99,6 +106,7 @@ void Backend::wireEngine() {
             m_notifier->notify(QStringLiteral("call:%1").arg(call.callId), tr("Incoming call"),
                                call.remoteName, true);
         }
+        emit raiseWindowRequested();
     });
 
     connect(m_engine.get(), &SipEngine::callStateChanged, this, [this](SipCallInfo call) {
@@ -731,6 +739,19 @@ void Backend::clearSipLog() {
         return;
     m_sipLogLines.clear();
     emit sipLogChanged();
+}
+
+void Backend::setCloseAction(const QString &action) {
+    if (action != QStringLiteral("tray") && action != QStringLiteral("minimize") && action != QStringLiteral("quit"))
+        return;
+    if (m_closeAction == action)
+        return;
+    m_closeAction = action;
+    if (m_persistSettings) {
+        QSettings settings(QStringLiteral("omasip"), QStringLiteral("omasip"));
+        settings.setValue(QStringLiteral("window/closeAction"), m_closeAction);
+    }
+    emit closeActionChanged();
 }
 
 void Backend::loadCodecPreferences() {

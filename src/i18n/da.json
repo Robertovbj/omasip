@@ -46,6 +46,7 @@
     "Hold": "Parker",
     "Incoming call": "Indgående opkald",
     "Incoming video call": "Indgående videoopkald",
+    "Keep running in tray": "Behold i systembakken",
     "Keyboard shortcuts": "Tastaturgenveje",
     "Keypad": "Tastatur",
     "Leave input or close dialog": "Forlad felt eller luk dialog",
@@ -54,6 +55,7 @@
     "Message": "Besked",
     "Messages": "Beskeder",
     "Microphone": "Mikrofon",
+    "Minimize window": "Minimer vindue",
     "Move down": "Flyt ned",
     "Move up": "Flyt op",
     "Mute": "Slå lyd fra",
@@ -118,6 +120,7 @@
     "Use": "Brug",
     "Video": "Video",
     "Video call active": "Videoopkald aktivt",
+    "When closing the window": "Når vinduet lukkes",
     "Write a SIP message…": "Skriv en SIP-besked…",
     "secret-tool is missing, so passwords cannot be stored in the keyring.": "secret-tool mangler, så adgangskoder kan ikke gemmes i nøgleringen.",
     "secret-tool stopped unexpectedly.": "secret-tool stoppede uventet."

@@ -44,7 +44,8 @@ Item {
         "arrow-left": "M19 12H5 M11 6L5 12L11 18",
         "chevron-down": "M6 9L12 15L18 9",
         "chevron-up": "M6 15L12 9L18 15",
-        "check": "M5 12.5L10 17.5L19 7"
+        "check": "M5 12.5L10 17.5L19 7",
+        "power": "M12 3V12 M7.2 6.2A7.5 7.5 0 1 0 16.8 6.2"
     })
 
     Shape {

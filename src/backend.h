@@ -67,6 +67,8 @@ class Backend : public QObject {
     Q_PROPERTY(QString selectedVideoDevice READ selectedVideoDevice NOTIFY devicesChanged)
     Q_PROPERTY(QVariantList audioCodecs READ audioCodecs NOTIFY codecsChanged)
     Q_PROPERTY(QString sipLog READ sipLog NOTIFY sipLogChanged)
+    Q_PROPERTY(QString closeAction READ closeAction WRITE setCloseAction NOTIFY closeActionChanged)
+    Q_PROPERTY(bool trayAvailable READ trayAvailable CONSTANT)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -125,6 +127,9 @@ public:
     QString selectedVideoDevice() const { return m_selectedVideoDevice; }
     QVariantList audioCodecs() const;
     QString sipLog() const { return m_sipLogLines.join(QLatin1Char('\n')); }
+    QString closeAction() const { return m_closeAction; }
+    void setCloseAction(const QString &action);
+    bool trayAvailable() const { return m_tray != nullptr; }
 
     // Dialing & active call actions
     Q_INVOKABLE void clearStatusMessage();
@@ -189,6 +194,7 @@ signals:
     void devicesChanged();
     void codecsChanged();
     void sipLogChanged();
+    void closeActionChanged();
     void raiseWindowRequested();
 
 private:
@@ -246,6 +252,7 @@ private:
     bool m_userPickedAudioOutput = false;
     QList<SipCodec> m_codecs;
     QStringList m_sipLogLines;
+    QString m_closeAction = QStringLiteral("tray");
     bool m_persistSettings = true;
 
     QString m_engineWarning;

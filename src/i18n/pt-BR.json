@@ -46,6 +46,7 @@
     "Hold": "Espera",
     "Incoming call": "Chamada recebida",
     "Incoming video call": "Chamada de vídeo recebida",
+    "Keep running in tray": "Manter na bandeja do sistema",
     "Keyboard shortcuts": "Atalhos de teclado",
     "Keypad": "Teclado",
     "Leave input or close dialog": "Sair do campo ou fechar janela",
@@ -54,6 +55,7 @@
     "Message": "Mensagem",
     "Messages": "Mensagens",
     "Microphone": "Microfone",
+    "Minimize window": "Minimizar janela",
     "Move down": "Mover para baixo",
     "Move up": "Mover para cima",
     "Mute": "Mudo",
@@ -118,6 +120,7 @@
     "Use": "Usar",
     "Video": "Vídeo",
     "Video call active": "Chamada de vídeo ativa",
+    "When closing the window": "Ao fechar a janela",
     "Write a SIP message…": "Escreva uma mensagem SIP…",
     "secret-tool is missing, so passwords cannot be stored in the keyring.": "secret-tool não está instalado, então as senhas não podem ser salvas no chaveiro.",
     "secret-tool stopped unexpectedly.": "secret-tool parou inesperadamente."

@@ -46,6 +46,7 @@
     "Hold": "تعليق",
     "Incoming call": "مكالمة واردة",
     "Incoming video call": "مكالمة فيديو واردة",
+    "Keep running in tray": "الإبقاء قيد التشغيل في شريط النظام",
     "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
     "Keypad": "لوحة الأرقام",
     "Leave input or close dialog": "ترك الحقل أو إغلاق النافذة",
@@ -54,6 +55,7 @@
     "Message": "رسالة",
     "Messages": "الرسائل",
     "Microphone": "الميكروفون",
+    "Minimize window": "تصغير النافذة",
     "Move down": "تحريك لأسفل",
     "Move up": "تحريك لأعلى",
     "Mute": "كتم",
@@ -118,6 +120,7 @@
     "Use": "استخدام",
     "Video": "فيديو",
     "Video call active": "مكالمة فيديو نشطة",
+    "When closing the window": "عند إغلاق النافذة",
     "Write a SIP message…": "اكتب رسالة SIP…",
     "secret-tool is missing, so passwords cannot be stored in the keyring.": "أداة secret-tool غير مثبتة، لذا لا يمكن حفظ كلمات المرور في سلسلة المفاتيح.",
     "secret-tool stopped unexpectedly.": "توقفت أداة secret-tool بشكل غير متوقع."
