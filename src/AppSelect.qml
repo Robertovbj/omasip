@@ -15,6 +15,9 @@ ColumnLayout {
     property string textRole: "name"
     property string emptyText: ""
     property bool controlEnabled: true
+    property alias focusTarget: trigger
+    property Item navUp: null
+    property Item navDown: null
 
     signal activated(int index)
 
@@ -64,6 +67,20 @@ ColumnLayout {
         leftInset: 0
         rightInset: 0
         focusPolicy: Qt.TabFocus
+        KeyNavigation.up: root.navUp
+        KeyNavigation.down: root.navDown
+        Keys.onReturnPressed: event => {
+            if (root.interactive) {
+                dropdown.open()
+                event.accepted = true
+            }
+        }
+        Keys.onEnterPressed: event => {
+            if (root.interactive) {
+                dropdown.open()
+                event.accepted = true
+            }
+        }
 
         onClicked: {
             if (dropdown.opened)

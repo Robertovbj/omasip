@@ -569,6 +569,18 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!backend.inCall());
 
+        // Typing digits in normal mode fills dialText, and Return/Space starts the call.
+        backend.setDialText("");
+        QTest::keyClick(window, Qt::Key_1);
+        QTest::keyClick(window, Qt::Key_0);
+        QTest::keyClick(window, Qt::Key_2);
+        QTest::keyClick(window, Qt::Key_2);
+        QCOMPARE(backend.dialText(), QString("1022"));
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(backend.inCall());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!backend.inCall());
+
         // Remote 403 rejection on outgoing call maps cleanly to "call_declined".
         backend.dial("1022", false);
         QVERIFY(backend.inCall());

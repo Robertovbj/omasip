@@ -81,6 +81,12 @@ Popup {
             options: [qsTr("Devices"), qsTr("Codecs"), qsTr("SIP Log")]
             currentIndex: root.currentTab
             onPicked: idx => root.currentTab = idx
+            KeyNavigation.down: root.currentTab === 0
+                ? (micSelect.interactive ? micSelect.focusTarget
+                   : speakerSelect.interactive ? speakerSelect.focusTarget
+                   : cameraSelect.interactive ? cameraSelect.focusTarget
+                   : refreshBtn)
+                : (root.currentTab === 1 ? codecList : null)
         }
 
         StackLayout {
@@ -95,12 +101,17 @@ Popup {
                     spacing: 14
 
                     AppSelect {
+                        id: micSelect
                         Layout.fillWidth: true
                         label: qsTr("Microphone")
                         options: backend.audioInputDevices
                         textRole: "name"
                         emptyText: qsTr("No devices detected")
                         currentIndex: root.indexForId(backend.audioInputDevices, backend.selectedAudioInput)
+                        navUp: prefsTabs
+                        navDown: speakerSelect.interactive ? speakerSelect.focusTarget
+                               : cameraSelect.interactive ? cameraSelect.focusTarget
+                               : refreshBtn
                         onActivated: idx => {
                             if (idx >= 0 && idx < backend.audioInputDevices.length)
                                 backend.setAudioInput(backend.audioInputDevices[idx].id)
@@ -108,12 +119,15 @@ Popup {
                     }
 
                     AppSelect {
+                        id: speakerSelect
                         Layout.fillWidth: true
                         label: qsTr("Speaker / Headset")
                         options: backend.audioOutputDevices
                         textRole: "name"
                         emptyText: qsTr("No devices detected")
                         currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
+                        navUp: micSelect.interactive ? micSelect.focusTarget : prefsTabs
+                        navDown: cameraSelect.interactive ? cameraSelect.focusTarget : refreshBtn
                         onActivated: idx => {
                             if (idx >= 0 && idx < backend.audioOutputDevices.length)
                                 backend.setAudioOutput(backend.audioOutputDevices[idx].id)
@@ -121,12 +135,17 @@ Popup {
                     }
 
                     AppSelect {
+                        id: cameraSelect
                         Layout.fillWidth: true
                         label: qsTr("Camera")
                         options: backend.videoCaptureDevices
                         textRole: "name"
                         emptyText: qsTr("No devices detected")
                         currentIndex: root.indexForId(backend.videoCaptureDevices, backend.selectedVideoDevice)
+                        navUp: speakerSelect.interactive ? speakerSelect.focusTarget
+                             : micSelect.interactive ? micSelect.focusTarget
+                             : prefsTabs
+                        navDown: refreshBtn
                         onActivated: idx => {
                             if (idx >= 0 && idx < backend.videoCaptureDevices.length)
                                 backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
@@ -158,7 +177,39 @@ Popup {
                         Layout.fillHeight: true
                         clip: true
                         spacing: 4
+                        activeFocusOnTab: true
+                        keyNavigationEnabled: true
                         model: backend.audioCodecs
+
+                        Keys.onUpPressed: event => {
+                            if (currentIndex > 0) {
+                                decrementCurrentIndex()
+                                event.accepted = true
+                            } else {
+                                prefsTabs.forceActiveFocus()
+                                event.accepted = true
+                            }
+                        }
+                        Keys.onDownPressed: event => {
+                            if (currentIndex < count - 1) {
+                                incrementCurrentIndex()
+                                event.accepted = true
+                            }
+                        }
+                        Keys.onSpacePressed: event => {
+                            if (currentIndex >= 0 && currentIndex < backend.audioCodecs.length) {
+                                const c = backend.audioCodecs[currentIndex]
+                                backend.toggleCodec(c.id, !c.enabled)
+                                event.accepted = true
+                            }
+                        }
+                        Keys.onReturnPressed: event => {
+                            if (currentIndex >= 0 && currentIndex < backend.audioCodecs.length) {
+                                const c = backend.audioCodecs[currentIndex]
+                                backend.toggleCodec(c.id, !c.enabled)
+                                event.accepted = true
+                            }
+                        }
 
                         delegate: Rectangle {
                             required property int index
@@ -169,8 +220,8 @@ Popup {
                             color: modelData.enabled
                                 ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.05)
                                 : "transparent"
-                            border.color: root.hairline
-                            border.width: 1
+                            border.color: (codecList.activeFocus && ListView.isCurrentItem) ? theme.accent : root.hairline
+                            border.width: (codecList.activeFocus && ListView.isCurrentItem) ? 1.5 : 1
 
                             RowLayout {
                                 anchors.fill: parent
@@ -289,9 +340,14 @@ Popup {
                 elide: Text.ElideRight
             }
             AppButton {
+                id: refreshBtn
                 visible: root.currentTab === 0
                 text: qsTr("Refresh")
                 implicitHeight: 36
+                KeyNavigation.up: cameraSelect.interactive ? cameraSelect.focusTarget
+                                : speakerSelect.interactive ? speakerSelect.focusTarget
+                                : micSelect.interactive ? micSelect.focusTarget
+                                : prefsTabs
                 onClicked: backend.refreshDevices()
             }
         }

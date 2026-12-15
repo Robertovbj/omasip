@@ -132,11 +132,9 @@ ApplicationWindow {
     Shortcut { sequence: "*"; enabled: !win.typing; onActivated: backend.appendDigit("*") }
     Shortcut { sequence: "#"; enabled: !win.typing; onActivated: backend.appendDigit("#") }
     Shortcut { sequence: "Backspace"; enabled: !win.typing && !backend.inCall; onActivated: backend.backspaceDial() }
-    Shortcut {
-        sequences: [StandardKey.InsertParagraphSeparator, "Return", "Enter"]
-        enabled: !win.typing && !backend.inCall && backend.dialText.trim() !== ""
-        onActivated: backend.dial(backend.dialText, false)
-    }
+    Shortcut { sequence: "Return"; enabled: !win.typing && !backend.inCall && backend.dialText.trim() !== ""; onActivated: backend.dial(backend.dialText, false) }
+    Shortcut { sequence: "Enter"; enabled: !win.typing && !backend.inCall && backend.dialText.trim() !== ""; onActivated: backend.dial(backend.dialText, false) }
+    Shortcut { sequence: "Space"; enabled: !win.typing && !backend.inCall && backend.dialText.trim() !== ""; onActivated: backend.dial(backend.dialText, false) }
 
     Shortcut { sequence: "A"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.answerIncoming(false) }
     Shortcut { sequence: "D"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.declineIncoming() }
@@ -1083,7 +1081,7 @@ ApplicationWindow {
                                                 required property var modelData
                                                 Layout.fillWidth: true
                                                 Layout.preferredHeight: 60
-                                                focusPolicy: Qt.TabFocus
+                                                focusPolicy: Qt.NoFocus
 
                                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
 
