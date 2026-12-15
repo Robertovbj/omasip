@@ -1,5 +1,6 @@
 // omasip — one line on what it does.
 
+#include <QFont>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
@@ -9,11 +10,37 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QUrl>
+#ifdef OMASIP_HAS_DBUS
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#endif
 
 #include "backend.h"
 #include "linkhints.h"
 #include "theme.h"
 #include "translator.h"
+
+#ifdef OMASIP_HAS_DBUS
+// Adopt the desktop's interface font (e.g. "Adwaita Sans 11") from the portal,
+// matching Omajim and Omapass so typography is identical across Omarchy apps.
+static void adoptDesktopFont() {
+    auto call = QDBusMessage::createMethodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                                               "org.freedesktop.portal.Settings", "ReadOne");
+    call.setArguments({"org.gnome.desktop.interface", "font-name"});
+    const auto reply = QDBusConnection::sessionBus().call(call, QDBus::Block, 500);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
+        return;
+    const QString name = reply.arguments().first().value<QDBusVariant>().variant().toString();
+    const int space = name.lastIndexOf(' ');
+    const double size = name.mid(space + 1).toDouble();
+    if (space <= 0 || size <= 0)
+        return;
+    QFont font(name.left(space));
+    font.setPointSizeF(size);
+    QGuiApplication::setFont(font);
+}
+#endif
 
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
@@ -28,6 +55,15 @@ int main(int argc, char *argv[]) {
     // a run from build/, and needs qt6-svg's icon engine.
     app.setDesktopFileName("omasip");
     app.setWindowIcon(QIcon::fromTheme("omasip", QIcon(":/omasip.svg")));
+
+#ifdef OMASIP_HAS_DBUS
+    adoptDesktopFont();
+#endif
+#ifndef Q_OS_ANDROID
+    // Crisp FreeType hinting at 1x instead of Qt Quick's distance-field blur,
+    // matching Omajim and Omapass.
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
+#endif
 
     QQuickStyle::setStyle("Material");
 

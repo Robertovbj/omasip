@@ -46,9 +46,9 @@ AbstractButton {
         color: !control.enabled
             ? "transparent"
             : control.down
-                ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.20)
+                ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.30)
                 : hoverHandler.hovered
-                    ? Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                    ? Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.22)
                     : "transparent"
         border.color: control.visualFocus ? theme.accent : "transparent"
         border.width: control.visualFocus ? 1.5 : 0

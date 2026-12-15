@@ -82,12 +82,22 @@ ApplicationWindow {
         return enabled.length > 0 ? enabled.join(" · ") : "—"
     }
 
-    // Subtle surface tokens derived from the live Omarchy palette.
-    readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
-    readonly property color surfaceSubtle: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.035 : 0.045)
-    readonly property color surfaceHover: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.09 : 0.12)
-    readonly property color surfacePressed: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.14 : 0.18)
-    readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
+    // Omajim-matched surface tokens derived from the live Omarchy palette.
+    function mixColor(base, ink, amount) {
+        return Qt.rgba(
+            base.r + (ink.r - base.r) * amount,
+            base.g + (ink.g - base.g) * amount,
+            base.b + (ink.b - base.b) * amount,
+            1.0
+        )
+    }
+
+    readonly property color panelColor: mixColor(theme.background, theme.foreground, 0.025)
+    readonly property color hairline: mixColor(theme.background, theme.foreground, theme.light ? 0.14 : 0.16)
+    readonly property color surfaceSubtle: mixColor(theme.background, theme.foreground, theme.light ? 0.04 : 0.05)
+    readonly property color surfaceHover: mixColor(theme.background, theme.accent, 0.22)
+    readonly property color surfacePressed: mixColor(theme.background, theme.accent, 0.30)
+    readonly property color mutedText: mixColor(theme.background, theme.foreground, 0.62)
     readonly property color statusGreen: theme.colors.green || "#4CAF50"
     readonly property color statusYellow: theme.colors.yellow || "#FFC107"
     readonly property color statusRed: theme.colors.red || "#E53935"
@@ -247,8 +257,8 @@ ApplicationWindow {
                 id: topBar
                 objectName: "topBar"
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56
-                color: theme.colors.lighter_background || theme.background
+                Layout.preferredHeight: 60
+                color: win.panelColor
                 z: 10
 
                 // App wordmark on the left (clickable for keyboard shortcuts, like Omajim)
@@ -259,9 +269,9 @@ ApplicationWindow {
                     anchors.leftMargin: 18
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Omasip"
-                    font.pixelSize: 21
+                    font.pixelSize: 22
                     font.bold: true
-                    color: logoHover.hovered ? Qt.lighter(theme.accent, 1.12) : theme.accent
+                    color: logoHover.hovered ? win.mixColor(theme.accent, theme.foreground, 0.15) : theme.accent
 
                     ToolTip.visible: !win.compact && logoHover.hovered
                     ToolTip.delay: 400
@@ -709,7 +719,7 @@ ApplicationWindow {
                         ? win.width
                         : Math.max(250, Math.min(Math.min(540, Math.round(win.width * 0.52)), Math.round(win.sidebarWidth)))
                     Layout.fillHeight: true
-                    color: theme.colors.lighter_background || theme.background
+                    color: win.panelColor
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -2032,7 +2042,7 @@ ApplicationWindow {
                 visible: !win.compact
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
-                color: theme.colors.lighter_background || theme.background
+                color: win.panelColor
 
                 Rectangle {
                     anchors.left: parent.left
@@ -2282,7 +2292,7 @@ ApplicationWindow {
                 visible: win.compact && !backend.inCall
                 Layout.fillWidth: true
                 Layout.preferredHeight: 58
-                color: theme.colors.lighter_background || theme.background
+                color: win.panelColor
 
                 Rectangle {
                     anchors.left: parent.left
