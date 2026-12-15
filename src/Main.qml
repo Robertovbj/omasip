@@ -171,9 +171,7 @@ ApplicationWindow {
                 win.contentItem.forceActiveFocus()
             } else if (backend.incomingRinging) {
                 backend.declineIncoming()
-            } else if (backend.inCall) {
-                backend.hangup()
-            } else if (win.manualRightMode !== 0) {
+            } else if (!backend.inCall && win.manualRightMode !== 0) {
                 win.manualRightMode = 0
             }
         }

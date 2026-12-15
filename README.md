@@ -31,7 +31,7 @@ Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Oma
 | `V` | Toggle video in call, or start video call from dialpad |
 | `K` | Show or hide in-call keypad |
 | `T` | Transfer active call |
-| `Esc` | Leave input, hang up, or close dialog |
+| `Esc` | Leave input or close dialog |
 | `Ctrl+Q` | Quit Omasip |
 
 ## Building

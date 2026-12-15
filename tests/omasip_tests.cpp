@@ -566,7 +566,10 @@ private slots:
         QTRY_VERIFY(backend.callMuted());
         QTest::keyClick(window, Qt::Key_P);
         QTRY_VERIFY(backend.callOnHold());
+        // Pressing Escape must NOT accidentally hang up an active call.
         QTest::keyClick(window, Qt::Key_Escape);
+        QVERIFY(backend.inCall());
+        backend.hangup();
         QTRY_VERIFY(!backend.inCall());
 
         // Typing digits in normal mode fills dialText, and Return/Space starts the call.
@@ -578,7 +581,7 @@ private slots:
         QCOMPARE(backend.dialText(), QString("1022"));
         QTest::keyClick(window, Qt::Key_Space);
         QTRY_VERIFY(backend.inCall());
-        QTest::keyClick(window, Qt::Key_Escape);
+        backend.hangup();
         QTRY_VERIFY(!backend.inCall());
 
         // Remote 403 rejection on outgoing call maps cleanly to "call_declined".

@@ -86,7 +86,7 @@ Popup {
                     { key: "V", label: qsTr("Toggle video, or video call from dialpad") },
                     { key: "K", label: qsTr("Show or hide in-call keypad") },
                     { key: "T", label: qsTr("Transfer active call") },
-                    { key: "Esc", label: qsTr("Leave input, hang up, or close") },
+                    { key: "Esc", label: qsTr("Leave input or close dialog") },
                     { key: "Ctrl+Q", label: qsTr("Quit Omasip") }
                 ]
                 delegate: RowLayout {
