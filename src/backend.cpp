@@ -584,8 +584,19 @@ void Backend::setActiveAccount(const QString &id) {
 }
 
 void Backend::registerAccount(const QString &id) {
-    if (SipAccountConfig *acc = findAccount(id))
+    SipAccountConfig *acc = findAccount(id);
+    if (!acc)
+        return;
+    if (!acc->password.isEmpty()) {
         m_engine->registerAccount(*acc);
+        return;
+    }
+    m_secretStore->lookup(id, [this, id](const QString &password, const QString &) {
+        if (SipAccountConfig *found = findAccount(id)) {
+            found->password = password;
+            m_engine->registerAccount(*found);
+        }
+    });
 }
 
 void Backend::unregisterAccount(const QString &id) {

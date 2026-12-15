@@ -492,8 +492,6 @@ void PjsipEngine::registerAccount(const SipAccountConfig &config) {
 
         if (!config.outboundProxy.isEmpty())
             acfg.sipConfig.proxies.push_back(config.outboundProxy.toStdString());
-        else
-            acfg.sipConfig.proxies.push_back((regUri + QStringLiteral(";lr")).toStdString());
 
         if (config.transport == QStringLiteral("tcp") && m_impl->tcpTransportId >= 0)
             acfg.sipConfig.transportId = m_impl->tcpTransportId;
@@ -502,9 +500,13 @@ void PjsipEngine::registerAccount(const SipAccountConfig &config) {
         else if (m_impl->udpTransportId >= 0)
             acfg.sipConfig.transportId = m_impl->udpTransportId;
 
+        acfg.regConfig.firstRetryIntervalSec = 5;
+        acfg.regConfig.retryIntervalSec = 30;
         acfg.natConfig.contactRewriteUse = 1;
         acfg.natConfig.viaRewriteUse = 1;
         acfg.natConfig.sdpNatRewriteUse = 1;
+        acfg.natConfig.udpKaIntervalSec = 15;
+        acfg.natConfig.udpKaData = "\r\n";
 
         pj::AuthCredInfo cred("digest", "*", config.username.toStdString(), 0, config.password.toStdString());
         acfg.sipConfig.authCreds.push_back(cred);

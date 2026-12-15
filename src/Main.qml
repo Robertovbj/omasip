@@ -39,7 +39,8 @@ ApplicationWindow {
 
     readonly property bool dialogOpen: shortcutsOverlay.opened || accountsDialog.opened
                                        || preferencesDialog.opened || contactDialog.opened
-                                       || transferDialog.opened
+                                       || transferDialog.opened || confirmClearHistoryDialog.opened
+                                       || statusMenu.opened
     readonly property bool typing: dialogOpen
                                    || hintLayer.visible
                                    || searchField.activeFocus
@@ -102,14 +103,17 @@ ApplicationWindow {
     Shortcut { sequence: "T"; enabled: !win.typing && backend.inCall; onActivated: transferDialog.open() }
     Shortcut {
         sequence: "Escape"
-        enabled: !win.dialogOpen
+        enabled: !win.dialogOpen && !hintLayer.visible
         onActivated: {
-            if (backend.incomingRinging)
+            if (searchField.activeFocus || dialField.activeFocus || chatInput.activeFocus) {
+                win.contentItem.forceActiveFocus()
+            } else if (backend.incomingRinging) {
                 backend.declineIncoming()
-            else if (backend.inCall)
+            } else if (backend.inCall) {
                 backend.hangup()
-            else if (win.manualRightMode !== 0)
+            } else if (win.manualRightMode !== 0) {
                 win.manualRightMode = 0
+            }
         }
     }
     Shortcut { sequence: "Q"; enabled: !win.typing && !backend.inCall; onActivated: Qt.quit() }
@@ -300,10 +304,11 @@ ApplicationWindow {
                             spacing: 6
 
                             Rectangle {
+                                id: accountHeaderCard
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 46
                                 radius: Math.min(6, theme.radius + 2)
-                                color: accountHeaderHover.hovered ? win.surfaceHover : "transparent"
+                                color: accountHeaderHover.hovered || statusMenu.opened ? win.surfaceHover : "transparent"
 
                                 Behavior on color { ColorAnimation { duration: 140 } }
 
@@ -312,7 +317,14 @@ ApplicationWindow {
                                     cursorShape: Qt.PointingHandCursor
                                 }
                                 TapHandler {
-                                    onTapped: accountsDialog.open()
+                                    onTapped: {
+                                        if (backend.activeAccountId === "")
+                                            accountsDialog.open()
+                                        else if (statusMenu.opened)
+                                            statusMenu.close()
+                                        else
+                                            statusMenu.open()
+                                    }
                                 }
 
                                 RowLayout {
@@ -351,6 +363,108 @@ ApplicationWindow {
                                             color: win.mutedText
                                             elide: Text.ElideRight
                                             Layout.fillWidth: true
+                                        }
+                                    }
+
+                                    AppIcon {
+                                        visible: backend.activeAccountId !== ""
+                                        Layout.preferredWidth: 13
+                                        Layout.preferredHeight: 13
+                                        name: "chevron-down"
+                                        color: win.mutedText
+                                    }
+                                }
+
+                                // Status switcher dropdown (Available / Offline)
+                                Popup {
+                                    id: statusMenu
+                                    objectName: "statusMenu"
+                                    y: accountHeaderCard.height + 4
+                                    width: Math.max(accountHeaderCard.width, 190)
+                                    padding: 4
+                                    focus: true
+                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                                    background: Rectangle {
+                                        color: theme.background
+                                        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
+                                        border.width: 1
+                                        radius: Math.min(8, theme.radius + 3)
+                                    }
+
+                                    contentItem: ColumnLayout {
+                                        spacing: 2
+                                        LayoutMirroring.enabled: win.rightToLeft
+                                        LayoutMirroring.childrenInherit: true
+
+                                        Repeater {
+                                            model: [
+                                                { online: true, label: qsTr("Available"), dot: win.statusGreen },
+                                                { online: false, label: qsTr("Offline"), dot: win.mutedText }
+                                            ]
+                                            delegate: AbstractButton {
+                                                id: statusOpt
+                                                required property var modelData
+                                                readonly property bool isSelected: modelData.online
+                                                    ? (backend.activeAccountState === "registered" || backend.activeAccountState === "registering")
+                                                    : (backend.activeAccountState === "unregistered" || backend.activeAccountState === "failed")
+
+                                                Layout.fillWidth: true
+                                                implicitHeight: 34
+                                                padding: 0
+                                                topInset: 0
+                                                bottomInset: 0
+                                                leftInset: 0
+                                                rightInset: 0
+
+                                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                                onClicked: {
+                                                    if (modelData.online)
+                                                        backend.registerAccount(backend.activeAccountId)
+                                                    else
+                                                        backend.unregisterAccount(backend.activeAccountId)
+                                                    statusMenu.close()
+                                                }
+
+                                                contentItem: RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 10
+                                                    anchors.rightMargin: 10
+                                                    spacing: 8
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 8
+                                                        Layout.preferredHeight: 8
+                                                        radius: 4
+                                                        color: statusOpt.modelData.dot
+                                                    }
+                                                    Label {
+                                                        Layout.fillWidth: true
+                                                        text: statusOpt.modelData.label
+                                                        font.pixelSize: 13
+                                                        font.weight: statusOpt.isSelected ? Font.DemiBold : Font.Normal
+                                                        color: statusOpt.isSelected ? theme.accent : theme.foreground
+                                                        verticalAlignment: Text.AlignVCenter
+                                                    }
+                                                    AppIcon {
+                                                        visible: statusOpt.isSelected
+                                                        Layout.preferredWidth: 14
+                                                        Layout.preferredHeight: 14
+                                                        name: "check"
+                                                        color: theme.accent
+                                                    }
+                                                }
+
+                                                background: Rectangle {
+                                                    radius: Math.min(4, theme.radius + 1)
+                                                    color: statusOpt.down
+                                                        ? win.surfacePressed
+                                                        : statusOpt.hovered
+                                                            ? win.surfaceHover
+                                                            : "transparent"
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -411,6 +525,7 @@ ApplicationWindow {
                                     clip: true
                                     text: backend.searchQuery
                                     onTextChanged: backend.searchQuery = text
+                                    Keys.onEscapePressed: win.contentItem.forceActiveFocus()
 
                                     Label {
                                         anchors.fill: parent
@@ -544,7 +659,7 @@ ApplicationWindow {
                                         ghost: true
                                         iconName: "trash"
                                         text: qsTr("Clear history")
-                                        onClicked: backend.clearCallHistory()
+                                        onClicked: confirmClearHistoryDialog.open()
                                     }
                                 }
                             }
@@ -828,6 +943,7 @@ ApplicationWindow {
                                                 text: backend.dialText
                                                 onTextChanged: backend.dialText = text
                                                 onAccepted: backend.dial(text, false)
+                                                Keys.onEscapePressed: win.contentItem.forceActiveFocus()
 
                                                 Label {
                                                     anchors.fill: parent
@@ -1328,6 +1444,7 @@ ApplicationWindow {
                                                 text = ""
                                             }
                                         }
+                                        Keys.onEscapePressed: win.contentItem.forceActiveFocus()
 
                                         Label {
                                             anchors.fill: parent
@@ -1366,6 +1483,15 @@ ApplicationWindow {
     PreferencesDialog { id: preferencesDialog; objectName: "preferencesDialog" }
     ContactDialog { id: contactDialog; objectName: "contactDialog" }
     TransferDialog { id: transferDialog; objectName: "transferDialog" }
+    ConfirmDialog {
+        id: confirmClearHistoryDialog
+        objectName: "confirmClearHistoryDialog"
+        titleText: qsTr("Clear call history?")
+        messageText: qsTr("All recent call records will be permanently removed from this device.")
+        confirmText: qsTr("Clear history")
+        destructive: true
+        onConfirmed: backend.clearCallHistory()
+    }
 
     HintLayer {
         id: hintLayer

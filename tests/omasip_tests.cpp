@@ -532,6 +532,14 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
+        // Pressing Escape inside a text input leaves typing mode so Vimium 'F' works again.
+        auto *searchField = item(window->contentItem(), "searchField");
+        QVERIFY(searchField);
+        searchField->forceActiveFocus();
+        QTRY_VERIFY(searchField->hasActiveFocus());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_VERIFY(!searchField->hasActiveFocus());
+
         // Vimium link hints open on 'F' with clickable targets and close on Escape.
         auto *hints = item(window->contentItem(), "hintLayer");
         QVERIFY(hints);
