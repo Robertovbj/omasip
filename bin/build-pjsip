@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Builds PJSIP (pjproject) locally into build/pjsip as static -fPIC libraries
+# so Omasip links real SIP/RTP/SRTP/audio/video support into a single binary.
+VERSION="${PJSIP_VERSION:-2.15.1}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC_DIR="$ROOT/build/pjproject-$VERSION"
+PREFIX="$ROOT/build/pjsip"
+
+if [[ -f "$PREFIX/lib/pkgconfig/libpjproject.pc" ]]; then
+    echo "PJSIP already built in $PREFIX"
+    exit 0
+fi
+
+mkdir -p "$ROOT/build"
+TARBALL="$ROOT/build/pjproject-$VERSION.tar.gz"
+if [[ ! -f "$TARBALL" ]]; then
+    echo "Downloading pjproject $VERSION..."
+    curl -fsSL "https://github.com/pjsip/pjproject/archive/refs/tags/$VERSION.tar.gz" -o "$TARBALL"
+fi
+
+if [[ ! -d "$SRC_DIR" ]]; then
+    tar -xzf "$TARBALL" -C "$ROOT/build"
+fi
+
+cd "$SRC_DIR"
+
+# OpenSSL 4.1 made ASN1_TIME opaque; use standard accessors (OpenSSL 1.1+ compatible).
+sed -i \
+    -e 's/tm->type == V_ASN1_UTCTIME/ASN1_STRING_type(tm) == V_ASN1_UTCTIME/' \
+    -e 's/(char\*)tm->data/(char*)ASN1_STRING_get0_data(tm)/' \
+    -e 's/tm->length;/ASN1_STRING_length(tm);/' \
+    pjlib/src/pj/ssl_sock_ossl.c
+
+cat > pjlib/include/pj/config_site.h <<'EOF'
+#define PJ_HAS_IPV6 1
+#define PJMEDIA_HAS_VIDEO 1
+#define PJSUA_HAS_VIDEO 1
+EOF
+
+CFLAGS="-O2 -fPIC" CXXFLAGS="-O2 -fPIC" ./configure \
+    --prefix="$PREFIX" \
+    --disable-shared \
+    --disable-openh264 \
+    --disable-vpx \
+    --disable-libwebrtc \
+    --disable-sdl \
+    --disable-ffmpeg
+
+make dep -j"$(nproc)"
+make -j"$(nproc)"
+make install
+echo "Built PJSIP $VERSION into $PREFIX"

@@ -66,7 +66,7 @@ struct PjsipEngine::Impl {
             info.callId = ci.id;
             info.accountId = accountId;
             info.remoteUri = QString::fromStdString(ci.remoteUri);
-            info.remoteName = extractDisplayName(QString::fromStdString(ci.remoteInfo));
+            info.remoteName = extractDisplayName(info.remoteUri);
             info.direction = direction;
             info.state = stateName(ci.state);
             info.muted = mutedCalls.value(ci.id, false);

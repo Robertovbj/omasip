@@ -42,7 +42,9 @@ public:
     void setVideoCaptureDevice(const QString &deviceId) override;
     void refreshDevices() override;
 
-private:
+public:
     struct Impl;
+
+private:
     std::unique_ptr<Impl> m_impl;
 };

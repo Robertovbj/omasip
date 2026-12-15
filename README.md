@@ -39,8 +39,8 @@ Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Oma
 # Install Qt6 and build tools
 omarchy-pkg-add base-devel cmake qt6-base qt6-declarative qt6-svg qt6-wayland libsecret
 
-# Optional for live SIP calls (AUR):
-# yay -S pjproject
+# Build PJSIP 2.15.1 statically into build/pjsip (no sudo needed)
+./bin/build-pjsip
 
 ./bin/build
 ./bin/test
