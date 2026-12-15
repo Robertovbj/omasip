@@ -33,11 +33,14 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 38
-        radius: Math.min(6, theme.radius + 2)
-        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.035 : 0.05)
+        radius: Math.min(4, theme.radius + 1)
+        color: theme.background
         border.color: input.activeFocus
             ? theme.accent
-            : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.14 : 0.13)
+            : Qt.rgba(theme.background.r + (theme.foreground.r - theme.background.r) * 0.22,
+                      theme.background.g + (theme.foreground.g - theme.background.g) * 0.22,
+                      theme.background.b + (theme.foreground.b - theme.background.b) * 0.22,
+                      1.0)
         border.width: input.activeFocus ? 1.5 : 1
 
         TextInput {

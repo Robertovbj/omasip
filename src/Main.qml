@@ -723,13 +723,13 @@ ApplicationWindow {
                         anchors.margins: 14
                         spacing: 12
 
-                        // Sleek search field with leading icon and clear action
+                        // Sleek search field matching Omajim's background and border
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 38
-                            radius: Math.min(6, theme.radius + 2)
-                            color: win.surfaceSubtle
-                            border.color: searchField.activeFocus ? theme.accent : win.hairline
+                            radius: Math.min(4, theme.radius + 1)
+                            color: theme.background
+                            border.color: searchField.activeFocus ? theme.accent : win.mixColor(theme.background, theme.foreground, 0.22)
                             border.width: searchField.activeFocus ? 1.5 : 1
 
                             RowLayout {
