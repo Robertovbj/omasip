@@ -12,6 +12,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <algorithm>
+#include <atomic>
 
 namespace {
 
@@ -94,7 +95,7 @@ struct PjsipEngine::Impl {
     QList<SipDevice> pulseInputs;
     QList<SipDevice> pulseOutputs;
     bool usingPulse = false;
-    std::unique_ptr<OmasipLogWriter> logWriter;
+    OmasipLogWriter *logWriter = nullptr; // Owned by pj::Endpoint once registered.
 
     void probePulseDevices() {
         const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
@@ -190,17 +191,19 @@ namespace {
 class OmasipLogWriter : public pj::LogWriter {
 public:
     explicit OmasipLogWriter(PjsipEngine *owner) : m_owner(owner) {}
+    void detach() { m_owner = nullptr; }
 
     void write(const pj::LogEntry &entry) override {
         const QString msg = QString::fromStdString(entry.msg).trimmed();
-        if (msg.isEmpty() || !m_owner)
+        PjsipEngine *owner = m_owner;
+        if (msg.isEmpty() || !owner)
             return;
         QMetaObject::invokeMethod(
-            m_owner, [owner = m_owner, msg] { emit owner->sipLogLine(msg); }, Qt::QueuedConnection);
+            owner, [owner, msg] { emit owner->sipLogLine(msg); }, Qt::QueuedConnection);
     }
 
 private:
-    PjsipEngine *m_owner;
+    std::atomic<PjsipEngine *> m_owner;
 };
 
 class OmasipCall : public pj::Call {
@@ -334,8 +337,8 @@ bool PjsipEngine::initialize(QString *error) {
         const bool debugSip = qEnvironmentVariableIntValue("OMASIP_SIP_DEBUG") > 0;
         epCfg.logConfig.level = 4;
         epCfg.logConfig.consoleLevel = debugSip ? 4 : 0;
-        m_impl->logWriter = std::make_unique<OmasipLogWriter>(this);
-        epCfg.logConfig.writer = m_impl->logWriter.get();
+        m_impl->logWriter = new OmasipLogWriter(this);
+        epCfg.logConfig.writer = m_impl->logWriter;
         epCfg.uaConfig.userAgent = "Omasip/0.1";
         m_impl->endpoint.libInit(epCfg);
 
@@ -404,6 +407,10 @@ bool PjsipEngine::initialize(QString *error) {
 void PjsipEngine::shutdown() {
     if (!m_impl || !m_impl->initialized)
         return;
+    if (m_impl->logWriter) {
+        m_impl->logWriter->detach();
+        m_impl->logWriter = nullptr;
+    }
     try {
         m_impl->calls.clear();
         m_impl->accounts.clear();
