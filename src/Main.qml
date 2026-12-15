@@ -52,6 +52,35 @@ ApplicationWindow {
     readonly property bool showRightPane: !compact || backend.inCall || mobileTab === 0 || (mobileTab === 3 && manualRightMode === 2)
     property bool showInCallKeypad: false
     property bool engineBannerDismissed: false
+    property real sidebarWidth: 328
+
+    function deviceNameById(list, id, fallback) {
+        if (!list || list.length === 0)
+            return fallback
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === id)
+                return list[i].name
+        }
+        return list[0].name
+    }
+
+    function activeCodecSummary() {
+        const list = backend.audioCodecs
+        if (!list || list.length === 0)
+            return "—"
+        const enabled = []
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].enabled) {
+                const raw = String(list[i].name || list[i].id || "")
+                const shortName = raw.split("/")[0]
+                if (shortName !== "" && enabled.indexOf(shortName) === -1)
+                    enabled.push(shortName)
+            }
+            if (enabled.length >= 2)
+                break
+        }
+        return enabled.length > 0 ? enabled.join(" · ") : "—"
+    }
 
     // Subtle surface tokens derived from the live Omarchy palette.
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
@@ -374,9 +403,12 @@ ApplicationWindow {
 
                 // Left sidebar: account card, search, segmented tabs, lists
                 Rectangle {
+                    id: sidebarPane
                     visible: win.showSidebar
                     Layout.fillWidth: win.compact
-                    Layout.preferredWidth: win.compact ? win.width : Math.min(328, Math.max(304, Math.round(win.width * 0.34)))
+                    Layout.preferredWidth: win.compact
+                        ? win.width
+                        : Math.max(250, Math.min(Math.min(540, Math.round(win.width * 0.52)), Math.round(win.sidebarWidth)))
                     Layout.fillHeight: true
                     color: theme.colors.lighter_background || theme.background
 
@@ -1018,11 +1050,51 @@ ApplicationWindow {
                 }
 
                 // Hairline divider (desktop only)
-                Rectangle {
+                // Resizable desktop splitter between sidebar and right pane (double-click resets)
+                Item {
+                    id: sidebarSplitter
+                    objectName: "sidebarSplitter"
                     visible: !win.compact
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
-                    color: win.hairline
+                    z: 20
+
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: splitterArea.pressed || splitterArea.containsMouse ? 2 : 1
+                        color: splitterArea.pressed || splitterArea.containsMouse ? theme.accent : win.hairline
+
+                        Behavior on color { ColorAnimation { duration: 120 } }
+                    }
+
+                    MouseArea {
+                        id: splitterArea
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: 9
+                        hoverEnabled: true
+                        cursorShape: Qt.SplitHCursor
+
+                        property real pressGlobalX: 0
+                        property real startWidth: 328
+
+                        onPressed: mouse => {
+                            pressGlobalX = mapToGlobal(mouse.x, mouse.y).x
+                            startWidth = sidebarPane.width
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed)
+                                return
+                            const gx = mapToGlobal(mouse.x, mouse.y).x
+                            const delta = win.rightToLeft ? (pressGlobalX - gx) : (gx - pressGlobalX)
+                            const maxW = Math.min(540, Math.round(win.width * 0.52))
+                            win.sidebarWidth = Math.max(250, Math.min(maxW, startWidth + delta))
+                        }
+                        onDoubleClicked: win.sidebarWidth = 328
+                    }
                 }
 
                 // Right pane: Dialpad / Active Call / Message Thread
@@ -1949,6 +2021,250 @@ ApplicationWindow {
                     }
                 }
             }
+            // Discrete desktop bottom status bar (active mic, speaker, codecs, quick access to Options)
+            Rectangle {
+                id: desktopStatusBar
+                objectName: "desktopStatusBar"
+                visible: !win.compact
+                Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                color: theme.colors.lighter_background || theme.background
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 1
+                    color: win.hairline
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    spacing: 6
+
+                    // Active microphone button -> opens Options / Devices
+                    AbstractButton {
+                        id: statusMicBtn
+                        objectName: "statusMicButton"
+                        Layout.maximumWidth: Math.max(160, Math.round(win.width * 0.28))
+                        Layout.preferredHeight: 24
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        ToolTip.text: qsTr("Microphone") + ": " + win.deviceNameById(backend.audioInputDevices, backend.selectedAudioInput, qsTr("No devices detected"))
+
+                        onClicked: {
+                            preferencesDialog.currentTab = 0
+                            preferencesDialog.open()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: 6
+                            Item { Layout.preferredWidth: 4 }
+                            AppIcon {
+                                Layout.preferredWidth: 12
+                                Layout.preferredHeight: 12
+                                name: backend.callMuted ? "mic-off" : "mic"
+                                color: backend.callMuted ? win.statusRed : win.mutedText
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: win.deviceNameById(backend.audioInputDevices, backend.selectedAudioInput, qsTr("No devices detected"))
+                                font.pixelSize: 11
+                                color: win.mutedText
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Label {
+                                text: Math.round(backend.inputVolume * 100) + "%"
+                                font.pixelSize: 10
+                                font.family: "monospace"
+                                color: win.mutedText
+                                opacity: 0.78
+                            }
+                            Item { Layout.preferredWidth: 4 }
+                        }
+
+                        background: Rectangle {
+                            radius: Math.min(4, theme.radius + 1)
+                            color: statusMicBtn.down ? win.surfacePressed
+                                 : statusMicBtn.hovered ? win.surfaceHover : "transparent"
+                            Behavior on color { ColorAnimation { duration: 110 } }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 14
+                        color: win.hairline
+                    }
+
+                    // Active speaker button -> opens Options / Devices
+                    AbstractButton {
+                        id: statusSpeakerBtn
+                        objectName: "statusSpeakerButton"
+                        Layout.maximumWidth: Math.max(160, Math.round(win.width * 0.28))
+                        Layout.preferredHeight: 24
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        ToolTip.text: qsTr("Speaker / Headset") + ": " + win.deviceNameById(backend.audioOutputDevices, backend.selectedAudioOutput, qsTr("No devices detected"))
+
+                        onClicked: {
+                            preferencesDialog.currentTab = 0
+                            preferencesDialog.open()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: 6
+                            Item { Layout.preferredWidth: 4 }
+                            AppIcon {
+                                Layout.preferredWidth: 12
+                                Layout.preferredHeight: 12
+                                name: "speaker"
+                                color: win.mutedText
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: win.deviceNameById(backend.audioOutputDevices, backend.selectedAudioOutput, qsTr("No devices detected"))
+                                font.pixelSize: 11
+                                color: win.mutedText
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Label {
+                                text: Math.round(backend.outputVolume * 100) + "%"
+                                font.pixelSize: 10
+                                font.family: "monospace"
+                                color: win.mutedText
+                                opacity: 0.78
+                            }
+                            Item { Layout.preferredWidth: 4 }
+                        }
+
+                        background: Rectangle {
+                            radius: Math.min(4, theme.radius + 1)
+                            color: statusSpeakerBtn.down ? win.surfacePressed
+                                 : statusSpeakerBtn.hovered ? win.surfaceHover : "transparent"
+                            Behavior on color { ColorAnimation { duration: 110 } }
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    // Active/preferred codec button -> opens Options / Codecs
+                    AbstractButton {
+                        id: statusCodecBtn
+                        objectName: "statusCodecButton"
+                        Layout.preferredHeight: 24
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        ToolTip.text: qsTr("Codecs")
+
+                        onClicked: {
+                            preferencesDialog.currentTab = 1
+                            preferencesDialog.open()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: 5
+                            Item { Layout.preferredWidth: 4 }
+                            Label {
+                                text: win.activeCodecSummary()
+                                font.pixelSize: 11
+                                font.family: "monospace"
+                                color: backend.inCall ? theme.accent : win.mutedText
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Item { Layout.preferredWidth: 4 }
+                        }
+
+                        background: Rectangle {
+                            radius: Math.min(4, theme.radius + 1)
+                            color: statusCodecBtn.down ? win.surfacePressed
+                                 : statusCodecBtn.hovered ? win.surfaceHover : "transparent"
+                            Behavior on color { ColorAnimation { duration: 110 } }
+                        }
+                    }
+
+                    Rectangle {
+                        Layout.preferredWidth: 1
+                        Layout.preferredHeight: 14
+                        color: win.hairline
+                    }
+
+                    // Engine / SIP Log quick button -> opens Options / SIP Log
+                    AbstractButton {
+                        id: statusEngineBtn
+                        objectName: "statusEngineButton"
+                        Layout.preferredHeight: 24
+                        padding: 0
+                        topInset: 0
+                        bottomInset: 0
+                        leftInset: 0
+                        rightInset: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        ToolTip.visible: hovered
+                        ToolTip.delay: 350
+                        ToolTip.text: qsTr("SIP Log")
+
+                        onClicked: {
+                            preferencesDialog.currentTab = 2
+                            preferencesDialog.open()
+                        }
+
+                        contentItem: RowLayout {
+                            spacing: 5
+                            Item { Layout.preferredWidth: 4 }
+                            Label {
+                                text: backend.engineName
+                                font.pixelSize: 11
+                                color: win.mutedText
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Item { Layout.preferredWidth: 4 }
+                        }
+
+                        background: Rectangle {
+                            radius: Math.min(4, theme.radius + 1)
+                            color: statusEngineBtn.down ? win.surfacePressed
+                                 : statusEngineBtn.hovered ? win.surfaceHover : "transparent"
+                            Behavior on color { ColorAnimation { duration: 110 } }
+                        }
+                    }
+                }
+            }
+
             // Mobile / compact bottom navigation bar (4 primary tabs, 56px tall, >=48px touch targets)
             Rectangle {
                 id: mobileBottomNav
