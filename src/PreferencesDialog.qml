@@ -73,81 +73,42 @@ Popup {
             color: root.hairline
         }
 
-        ColumnLayout {
+        AppSelect {
             Layout.fillWidth: true
-            spacing: 5
-            Label {
-                text: qsTr("Microphone")
-                font.pixelSize: 12
-                font.weight: Font.Medium
-                color: root.mutedText
-            }
-            ComboBox {
-                Layout.fillWidth: true
-                implicitHeight: 38
-                enabled: backend.audioInputDevices.length > 0
-                model: backend.audioInputDevices.length > 0
-                    ? backend.audioInputDevices
-                    : [{ id: "", name: qsTr("No devices detected") }]
-                textRole: "name"
-                currentIndex: root.indexForId(backend.audioInputDevices, backend.selectedAudioInput)
-                Material.roundedScale: theme.radius
-                onActivated: idx => {
-                    if (idx >= 0 && idx < backend.audioInputDevices.length)
-                        backend.setAudioInput(backend.audioInputDevices[idx].id)
-                }
+            label: qsTr("Microphone")
+            options: backend.audioInputDevices
+            textRole: "name"
+            emptyText: qsTr("No devices detected")
+            currentIndex: root.indexForId(backend.audioInputDevices, backend.selectedAudioInput)
+            onActivated: idx => {
+                if (idx >= 0 && idx < backend.audioInputDevices.length)
+                    backend.setAudioInput(backend.audioInputDevices[idx].id)
             }
         }
 
-        ColumnLayout {
+        AppSelect {
             Layout.fillWidth: true
-            spacing: 5
-            Label {
-                text: qsTr("Speaker / Headset")
-                font.pixelSize: 12
-                font.weight: Font.Medium
-                color: root.mutedText
-            }
-            ComboBox {
-                Layout.fillWidth: true
-                implicitHeight: 38
-                enabled: backend.audioOutputDevices.length > 0
-                model: backend.audioOutputDevices.length > 0
-                    ? backend.audioOutputDevices
-                    : [{ id: "", name: qsTr("No devices detected") }]
-                textRole: "name"
-                currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
-                Material.roundedScale: theme.radius
-                onActivated: idx => {
-                    if (idx >= 0 && idx < backend.audioOutputDevices.length)
-                        backend.setAudioOutput(backend.audioOutputDevices[idx].id)
-                }
+            label: qsTr("Speaker / Headset")
+            options: backend.audioOutputDevices
+            textRole: "name"
+            emptyText: qsTr("No devices detected")
+            currentIndex: root.indexForId(backend.audioOutputDevices, backend.selectedAudioOutput)
+            onActivated: idx => {
+                if (idx >= 0 && idx < backend.audioOutputDevices.length)
+                    backend.setAudioOutput(backend.audioOutputDevices[idx].id)
             }
         }
 
-        ColumnLayout {
+        AppSelect {
             Layout.fillWidth: true
-            spacing: 5
-            Label {
-                text: qsTr("Camera")
-                font.pixelSize: 12
-                font.weight: Font.Medium
-                color: root.mutedText
-            }
-            ComboBox {
-                Layout.fillWidth: true
-                implicitHeight: 38
-                enabled: backend.videoCaptureDevices.length > 0
-                model: backend.videoCaptureDevices.length > 0
-                    ? backend.videoCaptureDevices
-                    : [{ id: "", name: qsTr("No devices detected") }]
-                textRole: "name"
-                currentIndex: root.indexForId(backend.videoCaptureDevices, backend.selectedVideoDevice)
-                Material.roundedScale: theme.radius
-                onActivated: idx => {
-                    if (idx >= 0 && idx < backend.videoCaptureDevices.length)
-                        backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
-                }
+            label: qsTr("Camera")
+            options: backend.videoCaptureDevices
+            textRole: "name"
+            emptyText: qsTr("No devices detected")
+            currentIndex: root.indexForId(backend.videoCaptureDevices, backend.selectedVideoDevice)
+            onActivated: idx => {
+                if (idx >= 0 && idx < backend.videoCaptureDevices.length)
+                    backend.setVideoDevice(backend.videoCaptureDevices[idx].id)
             }
         }
 

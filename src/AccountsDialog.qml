@@ -222,25 +222,14 @@ Popup {
                 echoMode: TextInput.Password
             }
 
-            ColumnLayout {
+            AppSelect {
+                id: transportBox
                 Layout.fillWidth: true
-                spacing: 5
-                Label {
-                    text: "UDP / TCP / TLS"
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                    color: root.mutedText
-                }
-                ComboBox {
-                    id: transportBox
-                    Layout.fillWidth: true
-                    implicitHeight: 38
-                    model: ["UDP", "TCP", "TLS"]
-                    Material.roundedScale: theme.radius
-                    onCurrentIndexChanged: {
-                        if (portField.text === "5060" || portField.text === "5061")
-                            portField.text = currentIndex === 2 ? "5061" : "5060"
-                    }
+                label: "UDP / TCP / TLS"
+                options: ["UDP", "TCP", "TLS"]
+                onActivated: idx => {
+                    if (portField.text === "5060" || portField.text === "5061")
+                        portField.text = idx === 2 ? "5061" : "5060"
                 }
             }
 
@@ -257,23 +246,12 @@ Popup {
                 label: qsTr("Outbound proxy (optional)")
             }
 
-            ColumnLayout {
+            AppSelect {
+                id: srtpBox
                 Layout.fillWidth: true
-                spacing: 5
-                Label {
-                    text: "SRTP"
-                    font.pixelSize: 12
-                    font.weight: Font.Medium
-                    color: root.mutedText
-                }
-                ComboBox {
-                    id: srtpBox
-                    Layout.fillWidth: true
-                    implicitHeight: 38
-                    model: [qsTr("SRTP disabled"), qsTr("SRTP optional"), qsTr("SRTP mandatory")]
-                    currentIndex: 1
-                    Material.roundedScale: theme.radius
-                }
+                label: "SRTP"
+                options: [qsTr("SRTP disabled"), qsTr("SRTP optional"), qsTr("SRTP mandatory")]
+                currentIndex: 1
             }
         }
 
