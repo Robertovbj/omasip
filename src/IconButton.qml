@@ -53,6 +53,5 @@ AbstractButton {
         border.color: control.visualFocus ? theme.accent : "transparent"
         border.width: control.visualFocus ? 1.5 : 0
 
-        Behavior on color { ColorAnimation { duration: 120 } }
     }
 }

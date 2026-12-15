@@ -113,6 +113,5 @@ AbstractButton {
                 : Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
         border.width: control.visualFocus ? 1.5 : 1
 
-        Behavior on color { ColorAnimation { duration: 140 } }
     }
 }

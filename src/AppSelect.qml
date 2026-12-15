@@ -131,7 +131,6 @@ ColumnLayout {
             border.color: dropdown.opened || trigger.visualFocus ? theme.accent : root.hairline
             border.width: dropdown.opened || trigger.visualFocus ? 1.5 : 1
 
-            Behavior on color { ColorAnimation { duration: 120 } }
         }
 
         Popup {
@@ -268,7 +267,6 @@ ColumnLayout {
                         border.color: optBtn.highlighted ? theme.accent : "transparent"
                         border.width: optBtn.highlighted ? 1 : 0
 
-                        Behavior on color { ColorAnimation { duration: 100 } }
                     }
                 }
             }

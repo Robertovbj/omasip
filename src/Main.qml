@@ -302,7 +302,6 @@ ApplicationWindow {
                     radius: Math.min(6, theme.radius + 2)
                     color: accountHeaderHover.hovered || statusMenu.opened ? win.surfaceHover : "transparent"
 
-                    Behavior on color { ColorAnimation { duration: 120 } }
 
                     HoverHandler {
                         id: accountHeaderHover
@@ -822,7 +821,6 @@ ApplicationWindow {
                                             radius: Math.min(6, theme.radius + 2)
                                             color: hoverRec.hovered ? win.surfaceHover : "transparent"
 
-                                            Behavior on color { ColorAnimation { duration: 120 } }
                                             HoverHandler { id: hoverRec }
 
                                             RowLayout {
@@ -923,7 +921,6 @@ ApplicationWindow {
                                             radius: Math.min(6, theme.radius + 2)
                                             color: hoverContact.hovered ? win.surfaceHover : "transparent"
 
-                                            Behavior on color { ColorAnimation { duration: 120 } }
                                             HoverHandler { id: hoverContact }
 
                                             RowLayout {
@@ -1043,7 +1040,6 @@ ApplicationWindow {
                                                     ? win.surfaceSubtle
                                                     : "transparent"
 
-                                            Behavior on color { ColorAnimation { duration: 120 } }
                                             HoverHandler {
                                                 id: hoverConv
                                                 cursorShape: Qt.PointingHandCursor
@@ -1136,7 +1132,6 @@ ApplicationWindow {
                         width: splitterArea.pressed || splitterArea.containsMouse ? 2 : 1
                         color: splitterArea.pressed || splitterArea.containsMouse ? theme.accent : win.hairline
 
-                        Behavior on color { ColorAnimation { duration: 120 } }
                     }
 
                     MouseArea {
@@ -1342,7 +1337,6 @@ ApplicationWindow {
                                                     border.color: dtmfKey.visualFocus ? theme.accent : win.hairline
                                                     border.width: dtmfKey.visualFocus ? 1.5 : 1
 
-                                                    Behavior on color { ColorAnimation { duration: 110 } }
                                                 }
 
                                                 onClicked: backend.appendDigit(dtmfKey.modelData.d)
@@ -2116,7 +2110,6 @@ ApplicationWindow {
                             radius: Math.min(4, theme.radius + 1)
                             color: statusMicBtn.down ? win.surfacePressed
                                  : statusMicBtn.hovered ? win.surfaceHover : "transparent"
-                            Behavior on color { ColorAnimation { duration: 110 } }
                         }
                     }
 
@@ -2184,7 +2177,6 @@ ApplicationWindow {
                             radius: Math.min(4, theme.radius + 1)
                             color: statusSpeakerBtn.down ? win.surfacePressed
                                  : statusSpeakerBtn.hovered ? win.surfaceHover : "transparent"
-                            Behavior on color { ColorAnimation { duration: 110 } }
                         }
                     }
 
@@ -2230,7 +2222,6 @@ ApplicationWindow {
                             radius: Math.min(4, theme.radius + 1)
                             color: statusCodecBtn.down ? win.surfacePressed
                                  : statusCodecBtn.hovered ? win.surfaceHover : "transparent"
-                            Behavior on color { ColorAnimation { duration: 110 } }
                         }
                     }
 
@@ -2279,7 +2270,6 @@ ApplicationWindow {
                             radius: Math.min(4, theme.radius + 1)
                             color: statusEngineBtn.down ? win.surfacePressed
                                  : statusEngineBtn.hovered ? win.surfaceHover : "transparent"
-                            Behavior on color { ColorAnimation { duration: 110 } }
                         }
                     }
                 }

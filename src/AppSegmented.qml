@@ -69,7 +69,6 @@ Rectangle {
                         ? control.hoverColor
                         : "transparent"
 
-                Behavior on color { ColorAnimation { duration: 120 } }
 
                 Label {
                     anchors.centerIn: parent
