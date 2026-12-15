@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Popup {
     id: root
     anchors.centerIn: Overlay.overlay
+    width: showingForm ? 608 : 528
     modal: true
     focus: true
     padding: 24
