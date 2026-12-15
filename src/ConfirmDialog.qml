@@ -7,9 +7,10 @@ import QtQuick.Layouts
 Popup {
     id: root
     anchors.centerIn: Overlay.overlay
+    width: Math.min(420, Overlay.overlay ? Overlay.overlay.width - 24 : 420)
     modal: true
     focus: true
-    padding: 24
+    padding: width < 400 ? 16 : 24
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark

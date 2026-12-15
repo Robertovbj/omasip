@@ -6,10 +6,10 @@ import QtQuick.Layouts
 Popup {
     id: root
     anchors.centerIn: Overlay.overlay
-    width: 540
+    width: Math.min(540, Overlay.overlay ? Overlay.overlay.width - 24 : 540)
     modal: true
     focus: true
-    padding: 24
+    padding: width < 420 ? 16 : 24
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -103,7 +103,7 @@ Popup {
 
         StackLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 420
+            Layout.preferredHeight: Math.min(420, Overlay.overlay ? Overlay.overlay.height - 190 : 420)
             currentIndex: root.currentTab
 
             // Tab 0: Audio & Video Devices, live mic meter, speaker test, volumes, noise suppression

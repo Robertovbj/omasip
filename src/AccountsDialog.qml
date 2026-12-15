@@ -6,10 +6,10 @@ import QtQuick.Layouts
 Popup {
     id: root
     anchors.centerIn: Overlay.overlay
-    width: showingForm ? 608 : 528
+    width: Math.min(showingForm ? 608 : 528, Overlay.overlay ? Overlay.overlay.width - 24 : 528)
     modal: true
     focus: true
-    padding: 24
+    padding: width < 420 ? 16 : 24
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     Material.theme: theme.light ? Material.Light : Material.Dark
@@ -256,7 +256,7 @@ Popup {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: 2
+                columns: root.width < 460 ? 1 : 2
                 columnSpacing: 14
                 rowSpacing: 12
 

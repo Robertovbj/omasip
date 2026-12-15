@@ -7,8 +7,8 @@ ApplicationWindow {
     id: win
     width: 1020
     height: 680
-    minimumWidth: 740
-    minimumHeight: 500
+    minimumWidth: Qt.platform.os === "android" ? 0 : 360
+    minimumHeight: Qt.platform.os === "android" ? 0 : 520
     visible: true
     title: "Omasip"
     color: theme.background
@@ -38,11 +38,18 @@ ApplicationWindow {
     Material.foreground: theme.foreground
 
     readonly property bool rightToLeft: Qt.application.layoutDirection === Qt.RightToLeft
-    // Sidebar tab: 0 = Recents, 1 = Contacts, 2 = Messages
+    readonly property bool compact: Qt.platform.os === "android"
+                                    ? Math.min(width, height) < 600
+                                    : width < 820
+    // Sidebar tab (desktop): 0 = Recents, 1 = Contacts, 2 = Messages
     property int sidebarTab: 0
+    // Bottom nav tab (mobile/compact): 0 = Dialpad, 1 = Recents, 2 = Contacts, 3 = Messages
+    property int mobileTab: 0
     // Right pane: 0 = Dialpad, 1 = Active Call, 2 = Messages thread
     property int manualRightMode: 0
     readonly property int rightMode: backend.inCall ? 1 : manualRightMode
+    readonly property bool showSidebar: !compact || (!backend.inCall && mobileTab !== 0 && !(mobileTab === 3 && manualRightMode === 2))
+    readonly property bool showRightPane: !compact || backend.inCall || mobileTab === 0 || (mobileTab === 3 && manualRightMode === 2)
     property bool showInCallKeypad: false
     property bool engineBannerDismissed: false
 
@@ -359,7 +366,7 @@ ApplicationWindow {
                 }
             }
 
-            // Main two-pane workspace
+            // Main workspace (two-pane on desktop, single-pane + bottom nav on compact/mobile)
             RowLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -367,7 +374,9 @@ ApplicationWindow {
 
                 // Left sidebar: account card, search, segmented tabs, lists
                 Rectangle {
-                    Layout.preferredWidth: 328
+                    visible: win.showSidebar
+                    Layout.fillWidth: win.compact
+                    Layout.preferredWidth: win.compact ? win.width : Math.min(328, Math.max(304, Math.round(win.width * 0.34)))
                     Layout.fillHeight: true
                     color: theme.colors.lighter_background || theme.background
 
@@ -673,8 +682,9 @@ ApplicationWindow {
                             }
                         }
 
-                        // Segmented control for sidebar tabs
+                        // Segmented control for sidebar tabs (desktop only; mobile uses bottom nav)
                         AppSegmented {
+                            visible: !win.compact
                             Layout.fillWidth: true
                             options: [qsTr("Recents"), qsTr("Contacts"), qsTr("Messages")]
                             currentIndex: win.sidebarTab
@@ -857,6 +867,8 @@ ApplicationWindow {
                                                     onClicked: {
                                                         backend.openChat(modelData.uri, modelData.name)
                                                         win.manualRightMode = 2
+                                                        if (win.compact)
+                                                            win.mobileTab = 3
                                                     }
                                                 }
                                                 IconButton {
@@ -938,6 +950,8 @@ ApplicationWindow {
                                                 onTapped: {
                                                     backend.openChat(modelData.peerUri, modelData.peerName)
                                                     win.manualRightMode = 2
+                                                    if (win.compact)
+                                                        win.mobileTab = 3
                                                 }
                                             }
 
@@ -1002,8 +1016,9 @@ ApplicationWindow {
                     }
                 }
 
-                // Hairline divider
+                // Hairline divider (desktop only)
                 Rectangle {
+                    visible: !win.compact
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
                     color: win.hairline
@@ -1011,31 +1026,98 @@ ApplicationWindow {
 
                 // Right pane: Dialpad / Active Call / Message Thread
                 StackLayout {
+                    visible: win.showRightPane
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     currentIndex: win.rightMode
 
                     // Mode 0: Refined Swiss Softphone Dialpad
                     Item {
+                        id: dialPane
                         ColumnLayout {
-                            anchors.centerIn: parent
-                            width: Math.min(parent.width - 56, 408)
-                            spacing: 16
+                            anchors.fill: parent
+                            anchors.margins: win.compact ? 14 : 20
+                            spacing: 12
 
-                            // Framed dialpad card so it stays visually anchored on ultrawide screens
-                            Rectangle {
+                            // Compact mobile top header bar when on Dialpad tab
+                            RowLayout {
+                                visible: win.compact
                                 Layout.fillWidth: true
-                                implicitHeight: dialCardCol.implicitHeight + 48
+                                spacing: 6
+
+                                Rectangle {
+                                    Layout.preferredWidth: 10
+                                    Layout.preferredHeight: 10
+                                    radius: 5
+                                    color: backend.activeAccountState === "registered"
+                                        ? win.statusGreen
+                                        : backend.activeAccountState === "registering"
+                                            ? win.statusYellow
+                                            : backend.activeAccountState === "failed"
+                                                ? win.statusRed
+                                                : win.mutedText
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+                                    Label {
+                                        text: backend.activeAccountLabel !== "" ? backend.activeAccountLabel : qsTr("No SIP account")
+                                        font.weight: Font.DemiBold
+                                        font.pixelSize: 13
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                    Label {
+                                        text: win.accountStatusLabel(backend.activeAccountState)
+                                        font.pixelSize: 11
+                                        color: win.mutedText
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+                                }
+                                IconButton {
+                                    iconName: "account"
+                                    implicitWidth: 38
+                                    implicitHeight: 38
+                                    tooltipText: qsTr("Manage SIP accounts")
+                                    onClicked: accountsDialog.open()
+                                }
+                                IconButton {
+                                    iconName: "sliders"
+                                    implicitWidth: 38
+                                    implicitHeight: 38
+                                    tooltipText: qsTr("Audio and video devices")
+                                    onClicked: preferencesDialog.open()
+                                }
+                                IconButton {
+                                    visible: Qt.platform.os !== "android"
+                                    iconName: "power"
+                                    implicitWidth: 38
+                                    implicitHeight: 38
+                                    tooltipText: qsTr("Quit Omasip")
+                                    onClicked: win.quitApp()
+                                }
+                            }
+
+                            Item { Layout.fillHeight: true }
+
+                            // Framed dialpad card so it stays visually anchored on ultrawide and clean on mobile
+                            Rectangle {
+                                id: dialCard
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: 408
+                                implicitHeight: dialCardCol.implicitHeight + (win.compact ? 28 : 44)
                                 radius: Math.min(12, theme.radius + 6)
-                                color: win.surfaceSubtle
-                                border.color: win.hairline
-                                border.width: 1
+                                color: win.compact ? "transparent" : win.surfaceSubtle
+                                border.color: win.compact ? "transparent" : win.hairline
+                                border.width: win.compact ? 0 : 1
 
                                 ColumnLayout {
                                     id: dialCardCol
                                     anchors.fill: parent
-                                    anchors.margins: 24
-                                    spacing: 18
+                                    anchors.margins: win.compact ? 6 : 22
+                                    spacing: win.compact ? 14 : 16
 
                                     // Dial input surface
                                     Rectangle {
@@ -1166,14 +1248,15 @@ ApplicationWindow {
                                         }
                                     }
 
-                                    // Primary Call + secondary Video & Message actions
+                                    // Primary Call + secondary Video & Message actions (never clip on narrow widths)
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        spacing: 10
+                                        spacing: 8
 
                                         AppButton {
                                             objectName: "callButton"
                                             Layout.fillWidth: true
+                                            Layout.minimumWidth: 108
                                             Layout.preferredHeight: 46
                                             primary: true
                                             iconName: "phone"
@@ -1185,8 +1268,12 @@ ApplicationWindow {
                                         AppButton {
                                             objectName: "videoCallButton"
                                             Layout.preferredHeight: 46
+                                            leftPadding: dialCard.width < 360 ? 10 : 14
+                                            rightPadding: dialCard.width < 360 ? 10 : 14
                                             iconName: "video"
-                                            text: qsTr("Video")
+                                            text: dialCard.width < 350 ? "" : qsTr("Video")
+                                            ToolTip.visible: hovered && text === ""
+                                            ToolTip.text: qsTr("Video")
                                             enabled: backend.dialText.trim() !== ""
                                             onClicked: backend.dial(backend.dialText, true)
                                         }
@@ -1194,20 +1281,27 @@ ApplicationWindow {
                                         AppButton {
                                             objectName: "messageDialButton"
                                             Layout.preferredHeight: 46
+                                            leftPadding: dialCard.width < 360 ? 10 : 14
+                                            rightPadding: dialCard.width < 360 ? 10 : 14
                                             iconName: "message"
-                                            text: qsTr("Message")
+                                            text: dialCard.width < 350 ? "" : qsTr("Message")
+                                            ToolTip.visible: hovered && text === ""
+                                            ToolTip.text: qsTr("Message")
                                             enabled: backend.dialText.trim() !== ""
                                             onClicked: {
                                                 backend.openChat(backend.dialText)
                                                 win.manualRightMode = 2
+                                                if (win.compact)
+                                                    win.mobileTab = 3
                                             }
                                         }
                                     }
                                 }
                             }
 
-                            // Subtle keyboard hint footer
+                            // Subtle keyboard hint footer (only when there is comfortable desktop width)
                             RowLayout {
+                                visible: !win.compact && dialPane.width >= 440
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 14
                                 opacity: 0.72
@@ -1245,6 +1339,8 @@ ApplicationWindow {
                                     }
                                 }
                             }
+
+                            Item { Layout.fillHeight: true }
                         }
                     }
 
@@ -1405,10 +1501,12 @@ ApplicationWindow {
                                 }
                             }
 
-                            // Call control buttons
-                            RowLayout {
+                            // Call control buttons (wraps cleanly into 3x2 grid on narrow/mobile screens)
+                            GridLayout {
                                 Layout.alignment: Qt.AlignHCenter
-                                spacing: 10
+                                columns: win.compact ? 3 : 6
+                                columnSpacing: 10
+                                rowSpacing: 10
 
                                 AppButton {
                                     objectName: "muteButton"
@@ -1767,6 +1865,89 @@ ApplicationWindow {
                                         chatInput.text = ""
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+            // Mobile / compact bottom navigation bar (4 primary tabs, 56px tall, >=48px touch targets)
+            Rectangle {
+                id: mobileBottomNav
+                objectName: "mobileBottomNav"
+                visible: win.compact && !backend.inCall
+                Layout.fillWidth: true
+                Layout.preferredHeight: 58
+                color: theme.colors.lighter_background || theme.background
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 1
+                    color: win.hairline
+                }
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    spacing: 4
+
+                    Repeater {
+                        model: [
+                            { tab: 0, side: -1, icon: "keypad", label: qsTr("Dialpad") },
+                            { tab: 1, side: 0, icon: "clock", label: qsTr("Recents") },
+                            { tab: 2, side: 1, icon: "users", label: qsTr("Contacts") },
+                            { tab: 3, side: 2, icon: "message", label: qsTr("Messages") }
+                        ]
+                        delegate: AbstractButton {
+                            id: navBtn
+                            required property var modelData
+                            readonly property bool active: win.mobileTab === modelData.tab
+
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            padding: 0
+                            topInset: 0
+                            bottomInset: 0
+                            leftInset: 0
+                            rightInset: 0
+
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                            onClicked: {
+                                win.mobileTab = modelData.tab
+                                if (modelData.side >= 0)
+                                    win.sidebarTab = modelData.side
+                                if (modelData.tab !== 3)
+                                    win.manualRightMode = 0
+                            }
+
+                            contentItem: ColumnLayout {
+                                spacing: 3
+                                Item { Layout.fillHeight: true }
+                                AppIcon {
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                    Layout.alignment: Qt.AlignHCenter
+                                    name: navBtn.modelData.icon
+                                    color: navBtn.active ? theme.accent : win.mutedText
+                                }
+                                Label {
+                                    text: navBtn.modelData.label
+                                    font.pixelSize: 11
+                                    font.weight: navBtn.active ? Font.DemiBold : Font.Normal
+                                    color: navBtn.active ? theme.accent : win.mutedText
+                                    elide: Text.ElideRight
+                                    Layout.alignment: Qt.AlignHCenter
+                                }
+                                Item { Layout.fillHeight: true }
+                            }
+
+                            background: Rectangle {
+                                radius: Math.min(6, theme.radius + 2)
+                                color: navBtn.down ? win.surfacePressed
+                                     : navBtn.hovered ? win.surfaceHover : "transparent"
                             }
                         }
                     }
