@@ -341,6 +341,10 @@ bool PjsipEngine::initialize(QString *error) {
         epCfg.logConfig.writer = m_impl->logWriter;
         epCfg.uaConfig.userAgent = "Omasip/0.1";
         m_impl->endpoint.libInit(epCfg);
+        // Never silently switch UDP INVITEs > 1300 bytes to TCP when the
+        // account is configured for UDP; PBXs that only open UDP 5060 drop TCP
+        // SYNs and cause 408 Request Timeout on outgoing calls.
+        pjsip_cfg()->endpt.disable_tcp_switch = PJ_TRUE;
 
         pj::TransportConfig udpCfg;
         udpCfg.port = 0;
@@ -452,6 +456,13 @@ void PjsipEngine::registerAccount(const SipAccountConfig &config) {
             acfg.sipConfig.proxies.push_back(config.outboundProxy.toStdString());
         else
             acfg.sipConfig.proxies.push_back((regUri + QStringLiteral(";lr")).toStdString());
+
+        if (config.transport == QStringLiteral("tcp") && m_impl->tcpTransportId >= 0)
+            acfg.sipConfig.transportId = m_impl->tcpTransportId;
+        else if (config.transport == QStringLiteral("tls") && m_impl->tlsTransportId >= 0)
+            acfg.sipConfig.transportId = m_impl->tlsTransportId;
+        else if (m_impl->udpTransportId >= 0)
+            acfg.sipConfig.transportId = m_impl->udpTransportId;
 
         acfg.natConfig.contactRewriteUse = 1;
         acfg.natConfig.viaRewriteUse = 1;
