@@ -951,20 +951,46 @@ void Backend::testSpeaker() {
     if (paplay.isEmpty())
         return;
 
-    // Synthesize a clean two-tone chime (C5 -> E5, 44.1kHz mono 16-bit PCM).
+    // Synthesize a stereo left -> right -> both chime (44.1kHz stereo 16-bit PCM)
+    // so headphones and speakers are verified on each channel independently.
     constexpr int sampleRate = 44100;
-    constexpr int noteSamples = sampleRate / 4; // 250ms per tone
-    QByteArray pcm(noteSamples * 2 * 2, Qt::Uninitialized);
+    struct Segment {
+        double freq;
+        int ms;
+        double leftGain;
+        double rightGain;
+    };
+    constexpr Segment segments[] = {
+        {523.25, 320, 1.0, 0.0}, // Left channel (C5)
+        {0.0,    80,  0.0, 0.0}, // Brief gap
+        {659.25, 320, 0.0, 1.0}, // Right channel (E5)
+        {0.0,    80,  0.0, 0.0}, // Brief gap
+        {783.99, 340, 0.85, 0.85}, // Both channels (G5)
+    };
+
+    int totalFrames = 0;
+    for (const Segment &seg : segments)
+        totalFrames += (sampleRate * seg.ms) / 1000;
+
+    QByteArray pcm(totalFrames * 2 * static_cast<int>(sizeof(qint16)), Qt::Uninitialized);
     auto *out = reinterpret_cast<qint16 *>(pcm.data());
-    const double gain = qBound(0.05, m_outputVolume * 0.35, 0.75);
-    const double freqs[2] = {523.25, 659.25};
-    for (int n = 0; n < 2; ++n) {
-        for (int i = 0; i < noteSamples; ++i) {
-            const double t = static_cast<double>(i) / sampleRate;
-            const double env = qMin(1.0, i / 400.0) * qMin(1.0, (noteSamples - i) / 2200.0);
-            const double sample = qSin(2.0 * M_PI * freqs[n] * t) * env * gain;
-            out[n * noteSamples + i] = static_cast<qint16>(qBound(-32767.0, sample * 32767.0, 32767.0));
+    const double masterGain = qBound(0.05, m_outputVolume * 0.35, 0.75);
+
+    int frameOffset = 0;
+    for (const Segment &seg : segments) {
+        const int frames = (sampleRate * seg.ms) / 1000;
+        for (int i = 0; i < frames; ++i) {
+            double wave = 0.0;
+            if (seg.freq > 0.0) {
+                const double t = static_cast<double>(i) / sampleRate;
+                const double env = qMin(1.0, i / 400.0) * qMin(1.0, (frames - i) / 2200.0);
+                wave = qSin(2.0 * M_PI * seg.freq * t) * env * masterGain;
+            }
+            const int idx = (frameOffset + i) * 2;
+            out[idx] = static_cast<qint16>(qBound(-32767.0, wave * seg.leftGain * 32767.0, 32767.0));
+            out[idx + 1] = static_cast<qint16>(qBound(-32767.0, wave * seg.rightGain * 32767.0, 32767.0));
         }
+        frameOffset += frames;
     }
 
     m_testSpeakerProcess = new QProcess(this);
@@ -981,7 +1007,7 @@ void Backend::testSpeaker() {
     });
 
     QStringList args{QStringLiteral("--raw"), QStringLiteral("--format=s16le"),
-                     QStringLiteral("--channels=1"), QStringLiteral("--rate=44100")};
+                     QStringLiteral("--channels=2"), QStringLiteral("--rate=44100")};
     if (!m_selectedAudioOutput.isEmpty() && !m_selectedAudioOutput.at(0).isDigit())
         args << QStringLiteral("--device=") + m_selectedAudioOutput;
     m_testSpeakerProcess->start(paplay, args);
