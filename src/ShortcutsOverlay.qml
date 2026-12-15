@@ -20,9 +20,9 @@ Popup {
 
     background: Rectangle {
         color: theme.background
-        border.color: theme.colors.muted || theme.foreground
+        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.16)
         border.width: 1
-        radius: theme.radius
+        radius: Math.min(10, theme.radius + 4)
     }
 
     contentItem: ColumnLayout {
@@ -33,17 +33,30 @@ Popup {
 
         RowLayout {
             Layout.fillWidth: true
+            spacing: 8
+            AppIcon {
+                Layout.preferredWidth: 18
+                Layout.preferredHeight: 18
+                name: "keyboard"
+                color: theme.accent
+            }
             Label {
                 text: qsTr("Keyboard shortcuts")
-                font.pixelSize: 18
-                font.bold: true
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
                 Layout.fillWidth: true
             }
-            ToolButton {
-                text: "×"
-                Material.roundedScale: theme.radius
+            IconButton {
+                iconName: "close"
+                iconSize: 15
                 onClicked: root.close()
             }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.10)
         }
 
         GridLayout {
@@ -76,12 +89,15 @@ Popup {
 
                     Label {
                         text: modelData.label
+                        font.pixelSize: 13
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                     }
                     Rectangle {
-                        color: theme.colors.selection || theme.background
-                        radius: Math.min(4, theme.radius)
+                        color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.08)
+                        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.14)
+                        border.width: 1
+                        radius: Math.min(4, theme.radius + 1)
                         implicitWidth: keyLabel.implicitWidth + 14
                         implicitHeight: keyLabel.implicitHeight + 6
 
@@ -90,7 +106,8 @@ Popup {
                             anchors.centerIn: parent
                             text: modelData.key
                             font.family: "monospace"
-                            font.pixelSize: 12
+                            font.pixelSize: 11
+                            font.weight: Font.Medium
                         }
                     }
                 }

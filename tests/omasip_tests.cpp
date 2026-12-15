@@ -506,8 +506,7 @@ private slots:
         backend.setDialText("1002");
         auto *callButton = item(window->contentItem(), "callButton");
         QVERIFY(callButton);
-        QCOMPARE(callButton->property("contentItem").value<QQuickItem *>()->property("color").value<QColor>(),
-                 theme.accentForeground());
+        QCOMPARE(callButton->property("fgColor").value<QColor>(), theme.accentForeground());
 
         // Shortcuts overlay opens on '?' and closes on Escape.
         auto *help = window->findChild<QObject *>("shortcutsOverlay");

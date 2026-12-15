@@ -5,10 +5,10 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 980
+    width: 1020
     height: 680
-    minimumWidth: 720
-    minimumHeight: 480
+    minimumWidth: 740
+    minimumHeight: 500
     visible: true
     title: "Omasip"
     color: theme.background
@@ -26,6 +26,16 @@ ApplicationWindow {
     readonly property int rightMode: backend.inCall ? 1 : manualRightMode
     property bool showInCallKeypad: false
     property bool engineBannerDismissed: false
+
+    // Subtle surface tokens derived from the live Omarchy palette.
+    readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.11 : 0.10)
+    readonly property color surfaceSubtle: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.035 : 0.045)
+    readonly property color surfaceHover: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.07 : 0.08)
+    readonly property color surfacePressed: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.14)
+    readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.58)
+    readonly property color statusGreen: theme.colors.green || "#4CAF50"
+    readonly property color statusYellow: theme.colors.yellow || "#FFC107"
+    readonly property color statusRed: theme.colors.red || "#E53935"
 
     readonly property bool dialogOpen: shortcutsOverlay.opened || accountsDialog.opened
                                        || preferencesDialog.opened || contactDialog.opened
@@ -116,79 +126,108 @@ ApplicationWindow {
                 objectName: "incomingBanner"
                 visible: backend.incomingRinging
                 Layout.fillWidth: true
-                Layout.preferredHeight: 60
+                Layout.preferredHeight: 62
                 color: theme.accent
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 18
                     spacing: 12
+
+                    AppIcon {
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        name: backend.incomingVideo ? "video" : "phone"
+                        color: theme.accentForeground
+                    }
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: 1
                         Label {
                             text: backend.incomingVideo ? qsTr("Incoming video call") : qsTr("Incoming call")
                             color: theme.accentForeground
                             font.pixelSize: 11
-                            font.bold: true
+                            font.weight: Font.DemiBold
+                            opacity: 0.85
                         }
                         Label {
                             text: backend.incomingRemoteName
                             color: theme.accentForeground
                             font.pixelSize: 15
-                            font.bold: true
+                            font.weight: Font.Bold
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
                     }
 
-                    Button {
+                    AppButton {
                         objectName: "answerButton"
                         text: qsTr("Answer")
-                        Material.roundedScale: theme.radius
+                        iconName: "phone"
+                        implicitHeight: 36
                         onClicked: backend.answerIncoming(false)
                     }
-                    Button {
+                    AppButton {
                         visible: backend.incomingVideo
                         text: qsTr("Answer video")
-                        Material.roundedScale: theme.radius
+                        iconName: "video"
+                        implicitHeight: 36
                         onClicked: backend.answerIncoming(true)
                     }
-                    Button {
+                    AppButton {
                         objectName: "declineButton"
                         text: qsTr("Decline")
-                        Material.roundedScale: theme.radius
+                        iconName: "phone-off"
+                        danger: true
+                        implicitHeight: 36
                         onClicked: backend.declineIncoming()
                     }
                 }
             }
 
-            // Missing PJSIP notice when built without libpjproject
+            // Compact PJSIP notice when built without libpjproject
             Rectangle {
                 visible: !backend.realEngine && backend.engineWarning !== "" && !win.engineBannerDismissed
                 Layout.fillWidth: true
-                Layout.preferredHeight: 38
-                color: theme.colors.selection || theme.background
+                Layout.preferredHeight: 36
+                color: win.surfaceSubtle
 
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 14
-                    anchors.rightMargin: 10
+                    anchors.rightMargin: 8
                     spacing: 8
 
+                    AppIcon {
+                        Layout.preferredWidth: 14
+                        Layout.preferredHeight: 14
+                        name: "alert"
+                        color: win.statusYellow
+                    }
                     Label {
                         text: qsTr("PJSIP is not linked in this build — install libpjproject and rebuild to place live SIP calls.")
                         font.pixelSize: 12
+                        color: win.mutedText
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                     }
-                    ToolButton {
-                        text: "×"
-                        Material.roundedScale: theme.radius
+                    IconButton {
+                        iconName: "close"
+                        iconSize: 13
+                        implicitWidth: 26
+                        implicitHeight: 26
                         onClicked: win.engineBannerDismissed = true
                     }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: win.hairline
                 }
             }
 
@@ -198,127 +237,163 @@ ApplicationWindow {
                 Layout.fillHeight: true
                 spacing: 0
 
-                // Left sidebar: account status, search, tabs, lists
+                // Left sidebar: account card, search, segmented tabs, lists
                 Rectangle {
-                    Layout.preferredWidth: 320
+                    Layout.preferredWidth: 328
                     Layout.fillHeight: true
                     color: theme.colors.lighter_background || theme.background
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 10
+                        anchors.margins: 14
+                        spacing: 12
 
-                        // Account header bar
+                        // Account header card
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 8
+                            spacing: 6
 
                             Rectangle {
-                                Layout.preferredWidth: 10
-                                Layout.preferredHeight: 10
-                                radius: 5
-                                color: backend.activeAccountState === "registered"
-                                    ? (theme.colors.green || "#4CAF50")
-                                    : backend.activeAccountState === "registering"
-                                        ? (theme.colors.yellow || "#FFC107")
-                                        : backend.activeAccountState === "failed"
-                                            ? (theme.colors.red || "#F44336")
-                                            : (theme.colors.muted || theme.foreground)
-                            }
-
-                            ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 0
-                                Label {
-                                    objectName: "activeAccountLabel"
-                                    text: backend.activeAccountLabel !== "" ? backend.activeAccountLabel : qsTr("No SIP account")
-                                    font.bold: true
-                                    font.pixelSize: 13
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
+                                Layout.preferredHeight: 46
+                                radius: Math.min(6, theme.radius + 2)
+                                color: accountHeaderHover.hovered ? win.surfaceHover : "transparent"
+
+                                Behavior on color { ColorAnimation { duration: 140 } }
+
+                                HoverHandler {
+                                    id: accountHeaderHover
+                                    cursorShape: Qt.PointingHandCursor
                                 }
-                                Label {
-                                    text: win.accountStatusLabel(backend.activeAccountState)
-                                    font.pixelSize: 11
-                                    color: theme.colors.muted || theme.foreground
-                                    elide: Text.ElideRight
-                                    Layout.fillWidth: true
+                                TapHandler {
+                                    onTapped: accountsDialog.open()
+                                }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 8
+                                    spacing: 10
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 10
+                                        Layout.preferredHeight: 10
+                                        radius: 5
+                                        color: backend.activeAccountState === "registered"
+                                            ? win.statusGreen
+                                            : backend.activeAccountState === "registering"
+                                                ? win.statusYellow
+                                                : backend.activeAccountState === "failed"
+                                                    ? win.statusRed
+                                                    : win.mutedText
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Label {
+                                            objectName: "activeAccountLabel"
+                                            text: backend.activeAccountLabel !== "" ? backend.activeAccountLabel : qsTr("No SIP account")
+                                            font.weight: Font.DemiBold
+                                            font.pixelSize: 13
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                        Label {
+                                            text: win.accountStatusLabel(backend.activeAccountState)
+                                            font.pixelSize: 11
+                                            color: win.mutedText
+                                            elide: Text.ElideRight
+                                            Layout.fillWidth: true
+                                        }
+                                    }
                                 }
                             }
 
-                            ToolButton {
+                            IconButton {
                                 objectName: "accountsButton"
-                                implicitWidth: 38
-                                leftPadding: 4
-                                rightPadding: 4
-                                text: qsTr("SIP")
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Manage SIP accounts")
-                                Material.roundedScale: theme.radius
+                                iconName: "account"
+                                tooltipText: qsTr("Manage SIP accounts")
                                 onClicked: accountsDialog.open()
                             }
-                            ToolButton {
+                            IconButton {
                                 objectName: "devicesButton"
-                                implicitWidth: 34
-                                leftPadding: 4
-                                rightPadding: 4
-                                text: "⚙"
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Audio and video devices")
-                                Material.roundedScale: theme.radius
+                                iconName: "settings"
+                                tooltipText: qsTr("Audio and video devices")
                                 onClicked: preferencesDialog.open()
                             }
-                            ToolButton {
+                            IconButton {
                                 objectName: "shortcutsButton"
-                                implicitWidth: 34
-                                leftPadding: 4
-                                rightPadding: 4
-                                text: "?"
-                                ToolTip.visible: hovered
-                                ToolTip.text: qsTr("Keyboard shortcuts")
-                                Material.roundedScale: theme.radius
+                                iconName: "keyboard"
+                                tooltipText: qsTr("Keyboard shortcuts")
                                 onClicked: shortcutsOverlay.open()
                             }
                         }
 
-                        // Search field
-                        TextField {
-                            id: searchField
-                            objectName: "searchField"
+                        // Sleek search field with leading icon and clear action
+                        Rectangle {
                             Layout.fillWidth: true
-                            placeholderText: qsTr("Search contacts, calls, messages…")
-                            text: backend.searchQuery
-                            Material.roundedScale: theme.radius
-                            onTextChanged: backend.searchQuery = text
-                        }
+                            Layout.preferredHeight: 38
+                            radius: Math.min(6, theme.radius + 2)
+                            color: win.surfaceSubtle
+                            border.color: searchField.activeFocus ? theme.accent : win.hairline
+                            border.width: searchField.activeFocus ? 1.5 : 1
 
-                        // Sidebar mode tabs
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 6
+                                spacing: 8
 
-                            Repeater {
-                                model: [qsTr("Recents"), qsTr("Contacts"), qsTr("Messages")]
-                                delegate: Button {
-                                    required property int index
-                                    required property string modelData
+                                AppIcon {
+                                    Layout.preferredWidth: 15
+                                    Layout.preferredHeight: 15
+                                    name: "search"
+                                    color: searchField.activeFocus ? theme.accent : win.mutedText
+                                }
+
+                                TextInput {
+                                    id: searchField
+                                    objectName: "searchField"
                                     Layout.fillWidth: true
-                                    highlighted: win.sidebarTab === index
-                                    flat: win.sidebarTab !== index
-                                    Material.roundedScale: theme.radius
-                                    contentItem: Label {
-                                        text: modelData
-                                        font.pixelSize: 12
-                                        font.bold: win.sidebarTab === index
-                                        color: win.sidebarTab === index ? theme.accentForeground : theme.foreground
-                                        horizontalAlignment: Text.AlignHCenter
+                                    Layout.fillHeight: true
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: theme.foreground
+                                    selectionColor: theme.accent
+                                    selectedTextColor: theme.accentForeground
+                                    font.pixelSize: 13
+                                    clip: true
+                                    text: backend.searchQuery
+                                    onTextChanged: backend.searchQuery = text
+
+                                    Label {
+                                        anchors.fill: parent
                                         verticalAlignment: Text.AlignVCenter
+                                        visible: searchField.text === ""
+                                        text: qsTr("Search contacts, calls, messages…")
+                                        color: win.mutedText
+                                        font.pixelSize: 13
                                         elide: Text.ElideRight
                                     }
-                                    onClicked: win.sidebarTab = index
+                                }
+
+                                IconButton {
+                                    visible: searchField.text !== ""
+                                    iconName: "close"
+                                    iconSize: 13
+                                    implicitWidth: 26
+                                    implicitHeight: 26
+                                    onClicked: backend.searchQuery = ""
                                 }
                             }
+                        }
+
+                        // Segmented control for sidebar tabs
+                        AppSegmented {
+                            Layout.fillWidth: true
+                            options: [qsTr("Recents"), qsTr("Contacts"), qsTr("Messages")]
+                            currentIndex: win.sidebarTab
+                            onPicked: idx => win.sidebarTab = idx
                         }
 
                         // Tab contents
@@ -331,7 +406,7 @@ ApplicationWindow {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    spacing: 6
+                                    spacing: 8
 
                                     ListView {
                                         id: historyList
@@ -346,23 +421,23 @@ ApplicationWindow {
                                             required property var modelData
                                             width: ListView.view.width
                                             height: 54
-                                            radius: Math.min(4, theme.radius)
-                                            color: hoverRec.hovered ? (theme.colors.selection || theme.background) : "transparent"
+                                            radius: Math.min(6, theme.radius + 2)
+                                            color: hoverRec.hovered ? win.surfaceHover : "transparent"
 
+                                            Behavior on color { ColorAnimation { duration: 120 } }
                                             HoverHandler { id: hoverRec }
 
                                             RowLayout {
                                                 anchors.fill: parent
-                                                anchors.leftMargin: 8
-                                                anchors.rightMargin: 8
-                                                spacing: 8
+                                                anchors.leftMargin: 10
+                                                anchors.rightMargin: 6
+                                                spacing: 10
 
-                                                Label {
-                                                    text: modelData.direction === "incoming" ? "↙" : "↗"
-                                                    font.pixelSize: 16
-                                                    color: modelData.status === "missed"
-                                                        ? (theme.colors.red || "#F44336")
-                                                        : (theme.colors.green || "#4CAF50")
+                                                AppIcon {
+                                                    Layout.preferredWidth: 16
+                                                    Layout.preferredHeight: 16
+                                                    name: modelData.direction === "incoming" ? "call-in" : "call-out"
+                                                    color: modelData.status === "missed" ? win.statusRed : win.statusGreen
                                                 }
 
                                                 ColumnLayout {
@@ -370,7 +445,8 @@ ApplicationWindow {
                                                     spacing: 1
                                                     Label {
                                                         text: modelData.remoteName
-                                                        font.bold: true
+                                                        font.weight: Font.Medium
+                                                        font.pixelSize: 13
                                                         elide: Text.ElideRight
                                                         Layout.fillWidth: true
                                                     }
@@ -378,34 +454,50 @@ ApplicationWindow {
                                                         text: win.formatTimestamp(modelData.startedAt)
                                                               + (modelData.duration > 0 ? " · " + win.formatDuration(modelData.duration) : "")
                                                         font.pixelSize: 11
-                                                        color: theme.colors.muted || theme.foreground
+                                                        color: win.mutedText
                                                         elide: Text.ElideRight
                                                         Layout.fillWidth: true
                                                     }
                                                 }
 
-                                                ToolButton {
-                                                    text: "📞"
-                                                    Material.roundedScale: theme.radius
+                                                IconButton {
+                                                    iconName: "phone"
+                                                    tooltipText: qsTr("Call")
                                                     onClicked: backend.dial(modelData.remoteUri, false)
                                                 }
                                             }
                                         }
 
-                                        Label {
+                                        ColumnLayout {
                                             anchors.centerIn: parent
                                             visible: historyList.count === 0
-                                            text: qsTr("No recent calls")
-                                            color: theme.colors.muted || theme.foreground
+                                            spacing: 10
+                                            width: parent.width - 32
+
+                                            AppIcon {
+                                                Layout.preferredWidth: 28
+                                                Layout.preferredHeight: 28
+                                                Layout.alignment: Qt.AlignHCenter
+                                                name: "clock"
+                                                color: win.mutedText
+                                                opacity: 0.6
+                                            }
+                                            Label {
+                                                text: qsTr("No recent calls")
+                                                color: win.mutedText
+                                                font.pixelSize: 13
+                                                horizontalAlignment: Text.AlignHCenter
+                                                Layout.fillWidth: true
+                                            }
                                         }
                                     }
 
-                                    Button {
+                                    AppButton {
                                         visible: historyList.count > 0
                                         Layout.fillWidth: true
-                                        flat: true
+                                        ghost: true
+                                        iconName: "trash"
                                         text: qsTr("Clear history")
-                                        Material.roundedScale: theme.radius
                                         onClicked: backend.clearCallHistory()
                                     }
                                 }
@@ -415,7 +507,7 @@ ApplicationWindow {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    spacing: 6
+                                    spacing: 8
 
                                     ListView {
                                         id: contactsList
@@ -430,75 +522,96 @@ ApplicationWindow {
                                             required property var modelData
                                             width: ListView.view.width
                                             height: 56
-                                            radius: Math.min(4, theme.radius)
-                                            color: hoverContact.hovered ? (theme.colors.selection || theme.background) : "transparent"
+                                            radius: Math.min(6, theme.radius + 2)
+                                            color: hoverContact.hovered ? win.surfaceHover : "transparent"
 
+                                            Behavior on color { ColorAnimation { duration: 120 } }
                                             HoverHandler { id: hoverContact }
 
                                             RowLayout {
                                                 anchors.fill: parent
-                                                anchors.leftMargin: 8
+                                                anchors.leftMargin: 10
                                                 anchors.rightMargin: 6
                                                 spacing: 6
+
+                                                AppIcon {
+                                                    visible: Boolean(modelData.favorite)
+                                                    Layout.preferredWidth: 14
+                                                    Layout.preferredHeight: 14
+                                                    name: "star"
+                                                    color: theme.accent
+                                                }
 
                                                 ColumnLayout {
                                                     Layout.fillWidth: true
                                                     spacing: 1
                                                     Label {
-                                                        text: (modelData.favorite ? "★ " : "") + modelData.name
-                                                        font.bold: true
+                                                        text: modelData.name
+                                                        font.weight: Font.Medium
+                                                        font.pixelSize: 13
                                                         elide: Text.ElideRight
                                                         Layout.fillWidth: true
                                                     }
                                                     Label {
                                                         text: modelData.extension !== "" ? modelData.extension : modelData.uri
                                                         font.pixelSize: 11
-                                                        color: theme.colors.muted || theme.foreground
+                                                        color: win.mutedText
                                                         elide: Text.ElideRight
                                                         Layout.fillWidth: true
                                                     }
                                                 }
 
-                                                ToolButton {
-                                                    text: "📞"
-                                                    Material.roundedScale: theme.radius
+                                                IconButton {
+                                                    iconName: "phone"
+                                                    tooltipText: qsTr("Call")
                                                     onClicked: backend.dial(modelData.uri, false)
                                                 }
-                                                ToolButton {
-                                                    text: "💬"
-                                                    Material.roundedScale: theme.radius
+                                                IconButton {
+                                                    iconName: "message"
+                                                    tooltipText: qsTr("Message")
                                                     onClicked: {
                                                         backend.openChat(modelData.uri, modelData.name)
                                                         win.manualRightMode = 2
                                                     }
                                                 }
-                                                ToolButton {
-                                                    text: "✎"
-                                                    Material.roundedScale: theme.radius
+                                                IconButton {
+                                                    iconName: "edit"
+                                                    tooltipText: qsTr("Edit")
                                                     onClicked: contactDialog.openEdit(modelData)
                                                 }
                                             }
                                         }
 
-                                        Label {
+                                        ColumnLayout {
                                             anchors.centerIn: parent
                                             visible: contactsList.count === 0
-                                            text: qsTr("No contacts yet")
-                                            color: theme.colors.muted || theme.foreground
+                                            spacing: 10
+                                            width: parent.width - 32
+
+                                            AppIcon {
+                                                Layout.preferredWidth: 28
+                                                Layout.preferredHeight: 28
+                                                Layout.alignment: Qt.AlignHCenter
+                                                name: "users"
+                                                color: win.mutedText
+                                                opacity: 0.6
+                                            }
+                                            Label {
+                                                text: qsTr("No contacts yet")
+                                                color: win.mutedText
+                                                font.pixelSize: 13
+                                                horizontalAlignment: Text.AlignHCenter
+                                                Layout.fillWidth: true
+                                            }
                                         }
                                     }
 
-                                    Button {
+                                    AppButton {
                                         objectName: "newContactButton"
                                         Layout.fillWidth: true
-                                        highlighted: true
-                                        Material.roundedScale: theme.radius
-                                        contentItem: Label {
-                                            text: qsTr("New contact")
-                                            color: theme.accentForeground
-                                            horizontalAlignment: Text.AlignHCenter
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
+                                        primary: true
+                                        iconName: "plus"
+                                        text: qsTr("New contact")
                                         onClicked: contactDialog.openNew("")
                                     }
                                 }
@@ -508,7 +621,7 @@ ApplicationWindow {
                             Item {
                                 ColumnLayout {
                                     anchors.fill: parent
-                                    spacing: 6
+                                    spacing: 8
 
                                     ListView {
                                         id: conversationsList
@@ -523,18 +636,21 @@ ApplicationWindow {
                                             required property var modelData
                                             width: ListView.view.width
                                             height: 58
-                                            radius: Math.min(4, theme.radius)
+                                            radius: Math.min(6, theme.radius + 2)
                                             color: (backend.currentChatUri === modelData.peerUri && win.rightMode === 2)
-                                                ? (theme.colors.selection || theme.background)
+                                                ? win.surfaceHover
                                                 : hoverConv.hovered
-                                                    ? (theme.colors.selection || theme.background)
+                                                    ? win.surfaceSubtle
                                                     : "transparent"
 
-                                            HoverHandler { id: hoverConv }
+                                            Behavior on color { ColorAnimation { duration: 120 } }
+                                            HoverHandler {
+                                                id: hoverConv
+                                                cursorShape: Qt.PointingHandCursor
+                                            }
 
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                onClicked: {
+                                            TapHandler {
+                                                onTapped: {
                                                     backend.openChat(modelData.peerUri, modelData.peerName)
                                                     win.manualRightMode = 2
                                                 }
@@ -542,37 +658,57 @@ ApplicationWindow {
 
                                             ColumnLayout {
                                                 anchors.fill: parent
-                                                anchors.margins: 8
+                                                anchors.leftMargin: 10
+                                                anchors.rightMargin: 10
+                                                anchors.topMargin: 8
+                                                anchors.bottomMargin: 8
                                                 spacing: 2
                                                 RowLayout {
                                                     Layout.fillWidth: true
                                                     Label {
                                                         text: modelData.peerName
-                                                        font.bold: true
+                                                        font.weight: Font.Medium
+                                                        font.pixelSize: 13
                                                         elide: Text.ElideRight
                                                         Layout.fillWidth: true
                                                     }
                                                     Label {
                                                         text: win.formatTimestamp(modelData.sentAt)
                                                         font.pixelSize: 11
-                                                        color: theme.colors.muted || theme.foreground
+                                                        color: win.mutedText
                                                     }
                                                 }
                                                 Label {
                                                     text: modelData.lastBody
                                                     font.pixelSize: 12
-                                                    color: theme.colors.muted || theme.foreground
+                                                    color: win.mutedText
                                                     elide: Text.ElideRight
                                                     Layout.fillWidth: true
                                                 }
                                             }
                                         }
 
-                                        Label {
+                                        ColumnLayout {
                                             anchors.centerIn: parent
                                             visible: conversationsList.count === 0
-                                            text: qsTr("No SIP messages yet")
-                                            color: theme.colors.muted || theme.foreground
+                                            spacing: 10
+                                            width: parent.width - 32
+
+                                            AppIcon {
+                                                Layout.preferredWidth: 28
+                                                Layout.preferredHeight: 28
+                                                Layout.alignment: Qt.AlignHCenter
+                                                name: "message"
+                                                color: win.mutedText
+                                                opacity: 0.6
+                                            }
+                                            Label {
+                                                text: qsTr("No SIP messages yet")
+                                                color: win.mutedText
+                                                font.pixelSize: 13
+                                                horizontalAlignment: Text.AlignHCenter
+                                                Layout.fillWidth: true
+                                            }
                                         }
                                     }
                                 }
@@ -581,12 +717,11 @@ ApplicationWindow {
                     }
                 }
 
-                // Divider
+                // Hairline divider
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.fillHeight: true
-                    color: theme.colors.muted || theme.foreground
-                    opacity: 0.25
+                    color: win.hairline
                 }
 
                 // Right pane: Dialpad / Active Call / Message Thread
@@ -595,125 +730,232 @@ ApplicationWindow {
                     Layout.fillHeight: true
                     currentIndex: win.rightMode
 
-                    // Mode 0: Dialpad
+                    // Mode 0: Refined Swiss Softphone Dialpad
                     Item {
                         ColumnLayout {
                             anchors.centerIn: parent
-                            width: Math.min(parent.width - 48, 360)
+                            width: Math.min(parent.width - 56, 408)
                             spacing: 16
 
-                            RowLayout {
+                            // Framed dialpad card so it stays visually anchored on ultrawide screens
+                            Rectangle {
                                 Layout.fillWidth: true
-                                spacing: 6
+                                implicitHeight: dialCardCol.implicitHeight + 48
+                                radius: Math.min(12, theme.radius + 6)
+                                color: win.surfaceSubtle
+                                border.color: win.hairline
+                                border.width: 1
 
-                                TextField {
-                                    id: dialField
-                                    objectName: "dialField"
-                                    Layout.fillWidth: true
-                                    font.pixelSize: 20
-                                    placeholderText: qsTr("Extension or SIP URI")
-                                    text: backend.dialText
-                                    Material.roundedScale: theme.radius
-                                    onTextChanged: backend.dialText = text
-                                    onAccepted: backend.dial(text, false)
-                                }
-                                ToolButton {
-                                    text: "⌫"
-                                    enabled: backend.dialText !== ""
-                                    Material.roundedScale: theme.radius
-                                    onClicked: backend.backspaceDial()
+                                ColumnLayout {
+                                    id: dialCardCol
+                                    anchors.fill: parent
+                                    anchors.margins: 24
+                                    spacing: 18
+
+                                    // Dial input surface
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 56
+                                        radius: Math.min(8, theme.radius + 3)
+                                        color: theme.background
+                                        border.color: dialField.activeFocus ? theme.accent : win.hairline
+                                        border.width: dialField.activeFocus ? 1.5 : 1
+
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 14
+                                            anchors.rightMargin: 8
+                                            spacing: 6
+
+                                            TextInput {
+                                                id: dialField
+                                                objectName: "dialField"
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                color: theme.foreground
+                                                selectionColor: theme.accent
+                                                selectedTextColor: theme.accentForeground
+                                                font.pixelSize: 22
+                                                font.weight: Font.Medium
+                                                clip: true
+                                                text: backend.dialText
+                                                onTextChanged: backend.dialText = text
+                                                onAccepted: backend.dial(text, false)
+
+                                                Label {
+                                                    anchors.fill: parent
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    visible: dialField.text === ""
+                                                    text: qsTr("Extension or SIP URI")
+                                                    color: win.mutedText
+                                                    font.pixelSize: 16
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+
+                                            IconButton {
+                                                visible: backend.dialText !== ""
+                                                iconName: "plus"
+                                                tooltipText: qsTr("New contact")
+                                                onClicked: contactDialog.openNew(backend.dialText)
+                                            }
+                                            IconButton {
+                                                enabled: backend.dialText !== ""
+                                                iconName: "backspace"
+                                                tooltipText: qsTr("Clear")
+                                                onClicked: backend.backspaceDial()
+                                            }
+                                        }
+                                    }
+
+                                    // Tactile 3x4 DTMF keypad (always LTR even in RTL locales)
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        LayoutMirroring.enabled: false
+                                        LayoutMirroring.childrenInherit: true
+                                        columns: 3
+                                        columnSpacing: 10
+                                        rowSpacing: 10
+
+                                        Repeater {
+                                            model: [
+                                                { d: "1", sub: "" },
+                                                { d: "2", sub: "ABC" },
+                                                { d: "3", sub: "DEF" },
+                                                { d: "4", sub: "GHI" },
+                                                { d: "5", sub: "JKL" },
+                                                { d: "6", sub: "MNO" },
+                                                { d: "7", sub: "PQRS" },
+                                                { d: "8", sub: "TUV" },
+                                                { d: "9", sub: "WXYZ" },
+                                                { d: "*", sub: "" },
+                                                { d: "0", sub: "+" },
+                                                { d: "#", sub: "" }
+                                            ]
+                                            delegate: Button {
+                                                id: dtmfKey
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                Layout.preferredHeight: 60
+                                                focusPolicy: Qt.TabFocus
+
+                                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+
+                                                contentItem: ColumnLayout {
+                                                    spacing: 1
+                                                    Label {
+                                                        text: dtmfKey.modelData.d
+                                                        font.pixelSize: 21
+                                                        font.weight: Font.Medium
+                                                        color: theme.foreground
+                                                        Layout.alignment: Qt.AlignHCenter
+                                                    }
+                                                    Label {
+                                                        visible: dtmfKey.modelData.sub !== ""
+                                                        text: dtmfKey.modelData.sub
+                                                        font.pixelSize: 9
+                                                        font.weight: Font.Medium
+                                                        font.letterSpacing: 1.4
+                                                        color: win.mutedText
+                                                        Layout.alignment: Qt.AlignHCenter
+                                                    }
+                                                }
+
+                                                background: Rectangle {
+                                                    radius: Math.min(8, theme.radius + 3)
+                                                    color: dtmfKey.down
+                                                        ? win.surfacePressed
+                                                        : dtmfKey.hovered
+                                                            ? win.surfaceHover
+                                                            : theme.background
+                                                    border.color: dtmfKey.visualFocus ? theme.accent : win.hairline
+                                                    border.width: dtmfKey.visualFocus ? 1.5 : 1
+
+                                                    Behavior on color { ColorAnimation { duration: 110 } }
+                                                }
+
+                                                onClicked: backend.appendDigit(dtmfKey.modelData.d)
+                                            }
+                                        }
+                                    }
+
+                                    // Primary Call + secondary Video & Message actions
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+
+                                        AppButton {
+                                            objectName: "callButton"
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 46
+                                            primary: true
+                                            iconName: "phone"
+                                            text: qsTr("Call")
+                                            enabled: backend.dialText.trim() !== ""
+                                            onClicked: backend.dial(backend.dialText, false)
+                                        }
+
+                                        AppButton {
+                                            objectName: "videoCallButton"
+                                            Layout.preferredHeight: 46
+                                            iconName: "video"
+                                            text: qsTr("Video")
+                                            enabled: backend.dialText.trim() !== ""
+                                            onClicked: backend.dial(backend.dialText, true)
+                                        }
+
+                                        AppButton {
+                                            objectName: "messageDialButton"
+                                            Layout.preferredHeight: 46
+                                            iconName: "message"
+                                            text: qsTr("Message")
+                                            enabled: backend.dialText.trim() !== ""
+                                            onClicked: {
+                                                backend.openChat(backend.dialText)
+                                                win.manualRightMode = 2
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
-                            GridLayout {
-                                Layout.fillWidth: true
-                                LayoutMirroring.enabled: false
-                                LayoutMirroring.childrenInherit: true
-                                columns: 3
-                                columnSpacing: 10
-                                rowSpacing: 10
+                            // Subtle keyboard hint footer
+                            RowLayout {
+                                Layout.alignment: Qt.AlignHCenter
+                                spacing: 14
+                                opacity: 0.72
 
                                 Repeater {
                                     model: [
-                                        { d: "1", sub: "" },
-                                        { d: "2", sub: "ABC" },
-                                        { d: "3", sub: "DEF" },
-                                        { d: "4", sub: "GHI" },
-                                        { d: "5", sub: "JKL" },
-                                        { d: "6", sub: "MNO" },
-                                        { d: "7", sub: "PQRS" },
-                                        { d: "8", sub: "TUV" },
-                                        { d: "9", sub: "WXYZ" },
-                                        { d: "*", sub: "" },
-                                        { d: "0", sub: "+" },
-                                        { d: "#", sub: "" }
+                                        { k: "Ctrl+K", t: qsTr("Focus search") },
+                                        { k: "Ctrl+A", t: qsTr("SIP Accounts") },
+                                        { k: "?", t: qsTr("Keyboard shortcuts") }
                                     ]
-                                    delegate: Button {
+                                    delegate: RowLayout {
                                         required property var modelData
-                                        Layout.fillWidth: true
-                                        Layout.preferredHeight: 58
-                                        Material.roundedScale: theme.radius
-                                        contentItem: ColumnLayout {
-                                            spacing: 0
+                                        spacing: 5
+                                        Rectangle {
+                                            radius: Math.min(4, theme.radius + 1)
+                                            color: win.surfaceSubtle
+                                            border.color: win.hairline
+                                            border.width: 1
+                                            implicitWidth: hintKey.implicitWidth + 10
+                                            implicitHeight: hintKey.implicitHeight + 4
                                             Label {
-                                                text: modelData.d
-                                                font.pixelSize: 20
-                                                font.bold: true
-                                                Layout.alignment: Qt.AlignHCenter
-                                            }
-                                            Label {
-                                                visible: modelData.sub !== ""
-                                                text: modelData.sub
+                                                id: hintKey
+                                                anchors.centerIn: parent
+                                                text: modelData.k
+                                                font.family: "monospace"
                                                 font.pixelSize: 10
-                                                color: theme.colors.muted || theme.foreground
-                                                Layout.alignment: Qt.AlignHCenter
+                                                color: win.mutedText
                                             }
                                         }
-                                        onClicked: backend.appendDigit(modelData.d)
-                                    }
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 10
-
-                                Button {
-                                    objectName: "callButton"
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 48
-                                    highlighted: true
-                                    enabled: backend.dialText.trim() !== ""
-                                    Material.roundedScale: theme.radius
-                                    contentItem: Label {
-                                        text: qsTr("Call")
-                                        color: parent.enabled ? theme.accentForeground : (theme.colors.muted || theme.foreground)
-                                        font.bold: true
-                                        font.pixelSize: 15
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
-                                    onClicked: backend.dial(backend.dialText, false)
-                                }
-
-                                Button {
-                                    objectName: "videoCallButton"
-                                    Layout.preferredHeight: 48
-                                    enabled: backend.dialText.trim() !== ""
-                                    text: qsTr("Video")
-                                    Material.roundedScale: theme.radius
-                                    onClicked: backend.dial(backend.dialText, true)
-                                }
-
-                                Button {
-                                    objectName: "messageDialButton"
-                                    Layout.preferredHeight: 48
-                                    enabled: backend.dialText.trim() !== ""
-                                    text: qsTr("Message")
-                                    Material.roundedScale: theme.radius
-                                    onClicked: {
-                                        backend.openChat(backend.dialText)
-                                        win.manualRightMode = 2
+                                        Label {
+                                            text: modelData.t
+                                            font.pixelSize: 11
+                                            color: win.mutedText
+                                        }
                                     }
                                 }
                             }
@@ -735,16 +977,10 @@ ApplicationWindow {
 
                                 Repeater {
                                     model: backend.activeCalls
-                                    delegate: Button {
+                                    delegate: AppButton {
                                         required property var modelData
-                                        highlighted: modelData.active
-                                        Material.roundedScale: theme.radius
-                                        contentItem: Label {
-                                            text: modelData.remoteName + (modelData.onHold ? " (" + qsTr("On hold") + ")" : "")
-                                            color: modelData.active ? theme.accentForeground : theme.foreground
-                                            horizontalAlignment: Text.AlignHCenter
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
+                                        primary: modelData.active
+                                        text: modelData.remoteName + (modelData.onHold ? " (" + qsTr("On hold") + ")" : "")
                                         onClicked: backend.switchActiveCall(modelData.callId)
                                     }
                                 }
@@ -752,28 +988,37 @@ ApplicationWindow {
 
                             Item { Layout.fillHeight: true }
 
-                            // Video frame area (only created when video is active)
+                            // Video frame area (only shown when video is active)
                             Rectangle {
                                 visible: backend.callVideoEnabled || backend.callRemoteVideoActive
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 240
-                                radius: theme.radius
-                                color: theme.colors.selection || theme.background
-                                border.color: theme.colors.muted || theme.foreground
+                                Layout.maximumWidth: 640
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.preferredHeight: 260
+                                radius: Math.min(12, theme.radius + 6)
+                                color: win.surfaceSubtle
+                                border.color: win.hairline
                                 border.width: 1
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
-                                    spacing: 6
+                                    spacing: 8
+                                    AppIcon {
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 32
+                                        Layout.alignment: Qt.AlignHCenter
+                                        name: "video"
+                                        color: theme.accent
+                                    }
                                     Label {
                                         text: qsTr("Video call active")
-                                        font.bold: true
+                                        font.weight: Font.DemiBold
                                         font.pixelSize: 16
                                         Layout.alignment: Qt.AlignHCenter
                                     }
                                     Label {
                                         text: backend.callRemoteName
-                                        color: theme.colors.muted || theme.foreground
+                                        color: win.mutedText
                                         Layout.alignment: Qt.AlignHCenter
                                     }
                                 }
@@ -786,20 +1031,22 @@ ApplicationWindow {
                                 Label {
                                     objectName: "activeCallName"
                                     text: backend.callRemoteName
-                                    font.pixelSize: 26
-                                    font.bold: true
+                                    font.pixelSize: 28
+                                    font.weight: Font.DemiBold
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                                 Label {
                                     text: backend.callRemoteUri
-                                    color: theme.colors.muted || theme.foreground
+                                    font.pixelSize: 13
+                                    color: win.mutedText
                                     Layout.alignment: Qt.AlignHCenter
                                 }
                                 Label {
                                     objectName: "activeCallState"
                                     text: win.callStateLabel(backend.callState, backend.callOnHold)
                                           + (backend.callState === "confirmed" ? " · " + backend.callDurationText : "")
-                                    font.pixelSize: 15
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
                                     color: theme.accent
                                     Layout.alignment: Qt.AlignHCenter
                                 }
@@ -817,12 +1064,11 @@ ApplicationWindow {
 
                                 Repeater {
                                     model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
-                                    delegate: Button {
+                                    delegate: AppButton {
                                         required property string modelData
                                         Layout.preferredWidth: 64
                                         Layout.preferredHeight: 42
                                         text: modelData
-                                        Material.roundedScale: theme.radius
                                         onClicked: backend.sendDtmf(modelData)
                                     }
                                 }
@@ -833,66 +1079,43 @@ ApplicationWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 10
 
-                                Button {
+                                AppButton {
                                     objectName: "muteButton"
-                                    highlighted: backend.callMuted
-                                    Material.roundedScale: theme.radius
-                                    contentItem: Label {
-                                        text: backend.callMuted ? qsTr("Unmute") : qsTr("Mute")
-                                        color: backend.callMuted ? theme.accentForeground : theme.foreground
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
+                                    primary: backend.callMuted
+                                    iconName: backend.callMuted ? "mic-off" : "mic"
+                                    text: backend.callMuted ? qsTr("Unmute") : qsTr("Mute")
                                     onClicked: backend.toggleMute()
                                 }
-                                Button {
+                                AppButton {
                                     objectName: "holdButton"
-                                    highlighted: backend.callOnHold
-                                    Material.roundedScale: theme.radius
-                                    contentItem: Label {
-                                        text: backend.callOnHold ? qsTr("Resume") : qsTr("Hold")
-                                        color: backend.callOnHold ? theme.accentForeground : theme.foreground
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
+                                    primary: backend.callOnHold
+                                    iconName: backend.callOnHold ? "play" : "pause"
+                                    text: backend.callOnHold ? qsTr("Resume") : qsTr("Hold")
                                     onClicked: backend.toggleHold()
                                 }
-                                Button {
+                                AppButton {
                                     objectName: "videoToggleButton"
-                                    highlighted: backend.callVideoEnabled
-                                    Material.roundedScale: theme.radius
-                                    contentItem: Label {
-                                        text: qsTr("Video")
-                                        color: backend.callVideoEnabled ? theme.accentForeground : theme.foreground
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
+                                    primary: backend.callVideoEnabled
+                                    iconName: backend.callVideoEnabled ? "video" : "video-off"
+                                    text: qsTr("Video")
                                     onClicked: backend.toggleVideo()
                                 }
-                                Button {
+                                AppButton {
+                                    primary: win.showInCallKeypad
+                                    iconName: "keypad"
                                     text: qsTr("Keypad")
-                                    Material.roundedScale: theme.radius
                                     onClicked: win.showInCallKeypad = !win.showInCallKeypad
                                 }
-                                Button {
+                                AppButton {
+                                    iconName: "transfer"
                                     text: qsTr("Transfer")
-                                    Material.roundedScale: theme.radius
                                     onClicked: transferDialog.open()
                                 }
-                                Button {
+                                AppButton {
                                     objectName: "hangupButton"
-                                    Material.roundedScale: theme.radius
-                                    background: Rectangle {
-                                        color: theme.colors.red || "#E53935"
-                                        radius: theme.radius
-                                    }
-                                    contentItem: Label {
-                                        text: qsTr("Hang up")
-                                        color: "#FFFFFF"
-                                        font.bold: true
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
+                                    danger: true
+                                    iconName: "phone-off"
+                                    text: qsTr("Hang up")
                                     onClicked: backend.hangup()
                                 }
                             }
@@ -905,27 +1128,26 @@ ApplicationWindow {
                     Item {
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: 16
+                            anchors.margins: 18
                             spacing: 12
 
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: 10
 
-                                Button {
-                                    text: qsTr("Dialpad")
-                                    flat: true
-                                    Material.roundedScale: theme.radius
+                                IconButton {
+                                    iconName: "arrow-left"
+                                    tooltipText: qsTr("Dialpad")
                                     onClicked: win.manualRightMode = 0
                                 }
 
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 0
+                                    spacing: 1
                                     Label {
                                         objectName: "chatPeerName"
                                         text: backend.currentChatName
-                                        font.bold: true
+                                        font.weight: Font.DemiBold
                                         font.pixelSize: 15
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
@@ -933,22 +1155,22 @@ ApplicationWindow {
                                     Label {
                                         text: backend.currentChatUri
                                         font.pixelSize: 11
-                                        color: theme.colors.muted || theme.foreground
+                                        color: win.mutedText
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
                                 }
 
-                                Button {
+                                AppButton {
+                                    ghost: true
+                                    iconName: "phone"
                                     text: qsTr("Call")
-                                    flat: true
-                                    Material.roundedScale: theme.radius
                                     onClicked: backend.dial(backend.currentChatUri, false)
                                 }
-                                Button {
+                                AppButton {
+                                    ghost: true
+                                    iconName: "video"
                                     text: qsTr("Video")
-                                    flat: true
-                                    Material.roundedScale: theme.radius
                                     onClicked: backend.dial(backend.currentChatUri, true)
                                 }
                             }
@@ -956,8 +1178,7 @@ ApplicationWindow {
                             Rectangle {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 1
-                                color: theme.colors.muted || theme.foreground
-                                opacity: 0.25
+                                color: win.hairline
                             }
 
                             ListView {
@@ -982,39 +1203,52 @@ ApplicationWindow {
                                         anchors.right: modelData.direction === "outgoing" ? parent.right : undefined
                                         anchors.left: modelData.direction !== "outgoing" ? parent.left : undefined
                                         radius: Math.min(10, theme.radius + 4)
-                                        color: modelData.direction === "outgoing"
-                                            ? theme.accent
-                                            : (theme.colors.selection || theme.background)
+                                        color: modelData.direction === "outgoing" ? theme.accent : win.surfaceSubtle
+                                        border.color: modelData.direction === "outgoing" ? "transparent" : win.hairline
+                                        border.width: modelData.direction === "outgoing" ? 0 : 1
 
                                         ColumnLayout {
                                             id: msgCol
                                             anchors.fill: parent
                                             anchors.margins: 8
-                                            spacing: 2
+                                            spacing: 3
 
                                             Label {
                                                 id: msgText
                                                 text: modelData.body
                                                 wrapMode: Text.Wrap
+                                                font.pixelSize: 13
                                                 Layout.fillWidth: true
                                                 color: modelData.direction === "outgoing" ? theme.accentForeground : theme.foreground
                                             }
                                             Label {
                                                 text: win.formatTimestamp(modelData.sentAt)
                                                 font.pixelSize: 10
-                                                opacity: 0.75
-                                                color: modelData.direction === "outgoing" ? theme.accentForeground : theme.foreground
+                                                opacity: 0.72
+                                                color: modelData.direction === "outgoing" ? theme.accentForeground : win.mutedText
                                                 Layout.alignment: Qt.AlignRight
                                             }
                                         }
                                     }
                                 }
 
-                                Label {
+                                ColumnLayout {
                                     anchors.centerIn: parent
                                     visible: messageList.count === 0
-                                    text: qsTr("Send a SIP message to start the conversation")
-                                    color: theme.colors.muted || theme.foreground
+                                    spacing: 10
+                                    AppIcon {
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        Layout.alignment: Qt.AlignHCenter
+                                        name: "message"
+                                        color: win.mutedText
+                                        opacity: 0.6
+                                    }
+                                    Label {
+                                        text: qsTr("Send a SIP message to start the conversation")
+                                        color: win.mutedText
+                                        font.pixelSize: 13
+                                    }
                                 }
                             }
 
@@ -1022,30 +1256,52 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 spacing: 8
 
-                                TextField {
-                                    id: chatInput
-                                    objectName: "chatInput"
+                                Rectangle {
                                     Layout.fillWidth: true
-                                    placeholderText: qsTr("Write a SIP message…")
-                                    Material.roundedScale: theme.radius
-                                    onAccepted: {
-                                        if (text.trim() !== "") {
-                                            backend.sendChatMessage(text)
-                                            text = ""
+                                    Layout.preferredHeight: 42
+                                    radius: Math.min(6, theme.radius + 2)
+                                    color: win.surfaceSubtle
+                                    border.color: chatInput.activeFocus ? theme.accent : win.hairline
+                                    border.width: chatInput.activeFocus ? 1.5 : 1
+
+                                    TextInput {
+                                        id: chatInput
+                                        objectName: "chatInput"
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        color: theme.foreground
+                                        selectionColor: theme.accent
+                                        selectedTextColor: theme.accentForeground
+                                        font.pixelSize: 13
+                                        clip: true
+                                        onAccepted: {
+                                            if (text.trim() !== "") {
+                                                backend.sendChatMessage(text)
+                                                text = ""
+                                            }
+                                        }
+
+                                        Label {
+                                            anchors.fill: parent
+                                            verticalAlignment: Text.AlignVCenter
+                                            visible: chatInput.text === ""
+                                            text: qsTr("Write a SIP message…")
+                                            color: win.mutedText
+                                            font.pixelSize: 13
+                                            elide: Text.ElideRight
                                         }
                                     }
                                 }
-                                Button {
+
+                                AppButton {
                                     objectName: "sendMessageButton"
-                                    highlighted: true
+                                    primary: true
+                                    iconName: "send"
+                                    text: qsTr("Send")
+                                    implicitHeight: 42
                                     enabled: chatInput.text.trim() !== ""
-                                    Material.roundedScale: theme.radius
-                                    contentItem: Label {
-                                        text: qsTr("Send")
-                                        color: parent.enabled ? theme.accentForeground : (theme.colors.muted || theme.foreground)
-                                        horizontalAlignment: Text.AlignHCenter
-                                        verticalAlignment: Text.AlignVCenter
-                                    }
                                     onClicked: {
                                         backend.sendChatMessage(chatInput.text)
                                         chatInput.text = ""

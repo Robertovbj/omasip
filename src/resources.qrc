@@ -1,6 +1,10 @@
 <RCC>
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
+        <file alias="AppIcon.qml">AppIcon.qml</file>
+        <file alias="IconButton.qml">IconButton.qml</file>
+        <file alias="AppSegmented.qml">AppSegmented.qml</file>
+        <file alias="AppButton.qml">AppButton.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>
         <file alias="AccountsDialog.qml">AccountsDialog.qml</file>
         <file alias="PreferencesDialog.qml">PreferencesDialog.qml</file>
