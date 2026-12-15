@@ -408,6 +408,9 @@ void PjsipEngine::registerAccount(const SipAccountConfig &config) {
             acfg.mediaConfig.srtpUse = PJMEDIA_SRTP_DISABLED;
         else
             acfg.mediaConfig.srtpUse = PJMEDIA_SRTP_OPTIONAL;
+        // Allow SRTP over UDP/TCP signaling too; PJSIP's default (1) rejects
+        // non-TLS calls with PJSIP_ESESSIONINSECURE when SRTP is optional/mandatory.
+        acfg.mediaConfig.srtpSecureSignaling = 0;
 
         acfg.videoConfig.autoShowIncoming = true;
         acfg.videoConfig.autoTransmitOutgoing = false;
