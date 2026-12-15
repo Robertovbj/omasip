@@ -5,7 +5,12 @@
 #ifdef OMASIP_HAS_PJSIP
 #include <pjsua2.hpp>
 #include <QHash>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMutex>
+#include <QProcess>
+#include <QStandardPaths>
 #include <algorithm>
 
 namespace {
@@ -85,6 +90,74 @@ struct PjsipEngine::Impl {
     QHash<int, bool> mutedCalls;
     QHash<int, bool> heldCalls;
     QHash<int, bool> videoCalls;
+    QList<SipDevice> pulseInputs;
+    QList<SipDevice> pulseOutputs;
+    bool usingPulse = false;
+
+    void probePulseDevices() {
+        const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+        if (pactl.isEmpty())
+            return;
+        usingPulse = true;
+
+        auto runPactl = [this, pactl](const QString &kind, bool isInput) {
+            auto *proc = new QProcess(owner);
+            QObject::connect(proc, &QProcess::finished, owner,
+                             [this, proc, isInput](int code, QProcess::ExitStatus status) {
+                                 const QByteArray raw = proc->readAllStandardOutput();
+                                 proc->deleteLater();
+                                 if (status != QProcess::NormalExit || code != 0)
+                                     return;
+                                 const QJsonDocument doc = QJsonDocument::fromJson(raw);
+                                 if (!doc.isArray())
+                                     return;
+
+                                 QList<SipDevice> found;
+                                 for (const QJsonValue &v : doc.array()) {
+                                     const QJsonObject obj = v.toObject();
+                                     const QString name = obj.value(QStringLiteral("name")).toString();
+                                     if (name.isEmpty())
+                                         continue;
+                                     if (isInput && name.endsWith(QStringLiteral(".monitor")))
+                                         continue;
+                                     const QString desc = obj.value(QStringLiteral("description")).toString();
+                                     found.append({name, desc.isEmpty() ? name : desc, isInput, !isInput, false});
+                                 }
+                                 if (isInput)
+                                     pulseInputs = found;
+                                 else
+                                     pulseOutputs = found;
+                                 emit owner->devicesChanged();
+                             });
+            proc->start(pactl, {QStringLiteral("--format=json"), QStringLiteral("list"), kind});
+        };
+
+        runPactl(QStringLiteral("sources"), true);
+        runPactl(QStringLiteral("sinks"), false);
+    }
+
+    int findAlsaGatewayDev(bool input) {
+        int fallback = -1;
+        try {
+            const auto devs = endpoint.audDevManager().enumDev2();
+            int bestPrio = 999;
+            for (size_t i = 0; i < devs.size(); ++i) {
+                const bool ok = input ? (devs[i].inputCount > 0) : (devs[i].outputCount > 0);
+                if (!ok)
+                    continue;
+                const QString name = QString::fromStdString(devs[i].name);
+                if (isVirtualAlsaPlugin(name))
+                    continue;
+                const int prio = devicePriority(name);
+                if (prio < bestPrio) {
+                    bestPrio = prio;
+                    fallback = static_cast<int>(i);
+                }
+            }
+        } catch (const pj::Error &) {
+        }
+        return fallback;
+    }
 
     SipCallInfo snapshotCall(pj::Call &call, const QString &accountId, const QString &direction) const {
         SipCallInfo info;
@@ -261,13 +334,19 @@ bool PjsipEngine::initialize(QString *error) {
         m_impl->endpoint.libStart();
         m_impl->initialized = true;
 
-        // Pick "default" or "pipewire" on Linux ALSA instead of plugin #0 (e.g. lavrate).
-        const auto ins = audioInputDevices();
-        const auto outs = audioOutputDevices();
-        if (!ins.isEmpty())
-            setAudioInputDevice(ins.first().id);
-        if (!outs.isEmpty())
-            setAudioOutputDevice(outs.first().id);
+        // Route PJSIP's ALSA layer through PipeWire/default, and enumerate real
+        // PipeWire/PulseAudio devices (Bluetooth headsets, USB mics, HDMI, etc.).
+        const int inDev = m_impl->findAlsaGatewayDev(true);
+        const int outDev = m_impl->findAlsaGatewayDev(false);
+        if (inDev >= 0) {
+            m_impl->captureDevId = inDev;
+            try { m_impl->endpoint.audDevManager().setCaptureDev(inDev); } catch (const pj::Error &) {}
+        }
+        if (outDev >= 0) {
+            m_impl->playbackDevId = outDev;
+            try { m_impl->endpoint.audDevManager().setPlaybackDev(outDev); } catch (const pj::Error &) {}
+        }
+        m_impl->probePulseDevices();
 
         return true;
     } catch (const pj::Error &e) {
@@ -523,6 +602,8 @@ void PjsipEngine::sendMessage(const QString &accountId, const QString &targetUri
 }
 
 QList<SipDevice> PjsipEngine::audioInputDevices() const {
+    if (m_impl->usingPulse)
+        return m_impl->pulseInputs;
     QList<SipDevice> list;
     if (!m_impl->initialized)
         return list;
@@ -544,6 +625,8 @@ QList<SipDevice> PjsipEngine::audioInputDevices() const {
 }
 
 QList<SipDevice> PjsipEngine::audioOutputDevices() const {
+    if (m_impl->usingPulse)
+        return m_impl->pulseOutputs;
     QList<SipDevice> list;
     if (!m_impl->initialized)
         return list;
@@ -588,6 +671,13 @@ QList<SipDevice> PjsipEngine::videoCaptureDevices() const {
 void PjsipEngine::setAudioInputDevice(const QString &deviceId) {
     if (!m_impl->initialized)
         return;
+    if (m_impl->usingPulse) {
+        qputenv("PULSE_SOURCE", deviceId.toUtf8());
+        const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+        if (!pactl.isEmpty() && !deviceId.isEmpty())
+            QProcess::startDetached(pactl, {QStringLiteral("set-default-source"), deviceId});
+        return;
+    }
     bool ok = false;
     const int id = deviceId.toInt(&ok);
     if (!ok)
@@ -602,6 +692,13 @@ void PjsipEngine::setAudioInputDevice(const QString &deviceId) {
 void PjsipEngine::setAudioOutputDevice(const QString &deviceId) {
     if (!m_impl->initialized)
         return;
+    if (m_impl->usingPulse) {
+        qputenv("PULSE_SINK", deviceId.toUtf8());
+        const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+        if (!pactl.isEmpty() && !deviceId.isEmpty())
+            QProcess::startDetached(pactl, {QStringLiteral("set-default-sink"), deviceId});
+        return;
+    }
     bool ok = false;
     const int id = deviceId.toInt(&ok);
     if (!ok)
@@ -628,6 +725,7 @@ void PjsipEngine::refreshDevices() {
         m_impl->endpoint.vidDevManager().refreshDevs();
     } catch (const pj::Error &) {
     }
+    m_impl->probePulseDevices();
     emit devicesChanged();
 }
 
