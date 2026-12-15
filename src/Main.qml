@@ -294,10 +294,8 @@ ApplicationWindow {
                     readonly property real compactMaxW: Math.max(120, topBar.width - topBarActions.width - 36)
 
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.horizontalCenter: win.compact ? undefined : parent.horizontalCenter
-                    anchors.left: win.compact ? parent.left : undefined
-                    anchors.leftMargin: win.compact ? 12 : 0
                     width: Math.min(accountHeaderRow.implicitWidth + 20, win.compact ? compactMaxW : desktopMaxW)
+                    x: win.compact ? 12 : Math.round((topBar.width - width) / 2)
                     height: 38
                     radius: Math.min(6, theme.radius + 2)
                     color: accountHeaderHover.hovered || statusMenu.opened ? win.surfaceHover : "transparent"
