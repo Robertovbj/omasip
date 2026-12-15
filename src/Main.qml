@@ -242,6 +242,305 @@ ApplicationWindow {
             spacing: 0
 
             // Incoming call banner
+            // Unified Omarchy-style TopBar (matches Omajim & Omapass)
+            Rectangle {
+                id: topBar
+                objectName: "topBar"
+                Layout.fillWidth: true
+                Layout.preferredHeight: 56
+                color: theme.colors.lighter_background || theme.background
+                z: 10
+
+                // App wordmark on the left (clickable for keyboard shortcuts, like Omajim)
+                Label {
+                    id: appLogo
+                    visible: !win.compact || backend.activeAccountId === ""
+                    anchors.left: parent.left
+                    anchors.leftMargin: 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Omasip"
+                    font.pixelSize: 21
+                    font.bold: true
+                    color: logoHover.hovered ? Qt.lighter(theme.accent, 1.12) : theme.accent
+
+                    ToolTip.visible: !win.compact && logoHover.hovered
+                    ToolTip.delay: 400
+                    ToolTip.text: qsTr("Keyboard shortcuts") + " (?)"
+
+                    HoverHandler {
+                        id: logoHover
+                        cursorShape: !win.compact ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    }
+                    TapHandler {
+                        enabled: !win.compact
+                        onTapped: shortcutsOverlay.open()
+                    }
+                }
+
+                // Active account & status switcher (centered on desktop, left-aligned on compact)
+                Rectangle {
+                    id: accountHeaderCard
+                    readonly property real desktopMaxW: Math.max(120, topBar.width - 2 * (Math.max(topBarActions.width, appLogo.width) + 36))
+                    readonly property real compactMaxW: Math.max(120, topBar.width - topBarActions.width - 36)
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.horizontalCenter: win.compact ? undefined : parent.horizontalCenter
+                    anchors.left: win.compact ? parent.left : undefined
+                    anchors.leftMargin: win.compact ? 12 : 0
+                    width: Math.min(accountHeaderRow.implicitWidth + 20, win.compact ? compactMaxW : desktopMaxW)
+                    height: 38
+                    radius: Math.min(6, theme.radius + 2)
+                    color: accountHeaderHover.hovered || statusMenu.opened ? win.surfaceHover : "transparent"
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+
+                    HoverHandler {
+                        id: accountHeaderHover
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    TapHandler {
+                        onTapped: {
+                            if (backend.activeAccountId === "")
+                                accountsDialog.open()
+                            else if (statusMenu.opened)
+                                statusMenu.close()
+                            else
+                                statusMenu.open()
+                        }
+                    }
+
+                    RowLayout {
+                        id: accountHeaderRow
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 8
+
+                        Rectangle {
+                            Layout.preferredWidth: 9
+                            Layout.preferredHeight: 9
+                            Layout.alignment: Qt.AlignVCenter
+                            radius: 5
+                            color: backend.activeAccountState === "registered"
+                                ? win.statusGreen
+                                : backend.activeAccountState === "registering"
+                                    ? win.statusYellow
+                                    : backend.activeAccountState === "failed"
+                                        ? win.statusRed
+                                        : win.mutedText
+                        }
+
+                        Label {
+                            objectName: "activeAccountLabel"
+                            text: backend.activeAccountLabel !== "" ? backend.activeAccountLabel : qsTr("No SIP account")
+                            font.weight: Font.Medium
+                            font.pixelSize: 13
+                            color: theme.foreground
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                        }
+
+                        AppIcon {
+                            visible: backend.activeAccountId !== ""
+                            Layout.preferredWidth: 13
+                            Layout.preferredHeight: 13
+                            Layout.alignment: Qt.AlignVCenter
+                            name: "chevron-down"
+                            color: win.mutedText
+                        }
+                    }
+
+                    // Status switcher dropdown (Available / Offline) with full keyboard nav
+                    Popup {
+                        id: statusMenu
+                        objectName: "statusMenu"
+                        x: Math.round((accountHeaderCard.width - width) / 2)
+                        y: accountHeaderCard.height + 6
+                        width: Math.max(accountHeaderCard.width, 200)
+                        padding: 4
+                        focus: true
+                        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+                        property int highlightedIndex: 0
+
+                        function commitStatus(idx) {
+                            if (idx === 0)
+                                backend.registerAccount(backend.activeAccountId)
+                            else
+                                backend.unregisterAccount(backend.activeAccountId)
+                            statusMenu.close()
+                        }
+
+                        onOpened: {
+                            highlightedIndex = (backend.activeAccountState === "registered"
+                                                || backend.activeAccountState === "registering") ? 0 : 1
+                            statusMenuCol.forceActiveFocus()
+                        }
+
+                        background: Rectangle {
+                            color: theme.background
+                            border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
+                            border.width: 1
+                            radius: Math.min(8, theme.radius + 3)
+                        }
+
+                        contentItem: ColumnLayout {
+                            id: statusMenuCol
+                            spacing: 2
+                            focus: true
+                            LayoutMirroring.enabled: win.rightToLeft
+                            LayoutMirroring.childrenInherit: true
+
+                            Keys.onUpPressed: event => {
+                                statusMenu.highlightedIndex = (statusMenu.highlightedIndex + 1) % 2
+                                event.accepted = true
+                            }
+                            Keys.onDownPressed: event => {
+                                statusMenu.highlightedIndex = (statusMenu.highlightedIndex + 1) % 2
+                                event.accepted = true
+                            }
+                            Keys.onReturnPressed: event => {
+                                statusMenu.commitStatus(statusMenu.highlightedIndex)
+                                event.accepted = true
+                            }
+                            Keys.onEnterPressed: event => {
+                                statusMenu.commitStatus(statusMenu.highlightedIndex)
+                                event.accepted = true
+                            }
+                            Keys.onSpacePressed: event => {
+                                statusMenu.commitStatus(statusMenu.highlightedIndex)
+                                event.accepted = true
+                            }
+
+                            Repeater {
+                                model: [
+                                    { online: true, label: qsTr("Available"), dot: win.statusGreen },
+                                    { online: false, label: qsTr("Offline"), dot: win.mutedText }
+                                ]
+                                delegate: AbstractButton {
+                                    id: statusOpt
+                                    required property int index
+                                    required property var modelData
+                                    readonly property bool isSelected: modelData.online
+                                        ? (backend.activeAccountState === "registered" || backend.activeAccountState === "registering")
+                                        : (backend.activeAccountState === "unregistered" || backend.activeAccountState === "failed")
+                                    readonly property bool isHighlighted: statusMenu.highlightedIndex === index
+
+                                    Layout.fillWidth: true
+                                    implicitHeight: 34
+                                    padding: 0
+                                    topInset: 0
+                                    bottomInset: 0
+                                    leftInset: 0
+                                    rightInset: 0
+
+                                    HoverHandler {
+                                        id: statusOptHover
+                                        cursorShape: Qt.PointingHandCursor
+                                        onHoveredChanged: if (hovered) statusMenu.highlightedIndex = statusOpt.index
+                                    }
+
+                                    onClicked: statusMenu.commitStatus(statusOpt.index)
+
+                                    contentItem: RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 10
+                                        anchors.rightMargin: 10
+                                        spacing: 8
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 8
+                                            Layout.preferredHeight: 8
+                                            radius: 4
+                                            color: statusOpt.modelData.dot
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: statusOpt.modelData.label
+                                            font.pixelSize: 13
+                                            font.weight: statusOpt.isSelected ? Font.DemiBold : Font.Normal
+                                            color: statusOpt.isSelected ? theme.accent : theme.foreground
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+                                        AppIcon {
+                                            visible: statusOpt.isSelected
+                                            Layout.preferredWidth: 14
+                                            Layout.preferredHeight: 14
+                                            name: "check"
+                                            color: theme.accent
+                                        }
+                                    }
+
+                                    background: Rectangle {
+                                        radius: Math.min(4, theme.radius + 1)
+                                        color: statusOpt.down
+                                            ? win.surfacePressed
+                                            : (statusOptHover.hovered || statusOpt.isHighlighted)
+                                                ? win.surfaceHover
+                                                : "transparent"
+                                        border.color: statusOpt.isHighlighted ? theme.accent : "transparent"
+                                        border.width: statusOpt.isHighlighted ? 1 : 0
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right-side global action icons (matches Omajim's toolbar)
+                Row {
+                    id: topBarActions
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4
+
+                    IconButton {
+                        objectName: "accountsButton"
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        iconName: "account"
+                        tooltipText: qsTr("Manage SIP accounts")
+                        onClicked: accountsDialog.open()
+                    }
+                    IconButton {
+                        objectName: "devicesButton"
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        iconName: "sliders"
+                        tooltipText: qsTr("Options")
+                        onClicked: preferencesDialog.open()
+                    }
+                    IconButton {
+                        objectName: "shortcutsButton"
+                        visible: !win.compact
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        iconName: "keyboard"
+                        tooltipText: qsTr("Keyboard shortcuts")
+                        onClicked: shortcutsOverlay.open()
+                    }
+                    IconButton {
+                        objectName: "quitButton"
+                        visible: Qt.platform.os !== "android"
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        iconName: "power"
+                        tooltipText: qsTr("Quit Omasip")
+                        onClicked: win.quitApp()
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: win.hairline
+                }
+            }
+
             Rectangle {
                 objectName: "incomingBanner"
                 visible: backend.incomingRinging
@@ -416,245 +715,6 @@ ApplicationWindow {
                         anchors.fill: parent
                         anchors.margins: 14
                         spacing: 12
-
-                        // Account header card
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-
-                            Rectangle {
-                                id: accountHeaderCard
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: 46
-                                radius: Math.min(6, theme.radius + 2)
-                                color: accountHeaderHover.hovered || statusMenu.opened ? win.surfaceHover : "transparent"
-
-                                Behavior on color { ColorAnimation { duration: 140 } }
-
-                                HoverHandler {
-                                    id: accountHeaderHover
-                                    cursorShape: Qt.PointingHandCursor
-                                }
-                                TapHandler {
-                                    onTapped: {
-                                        if (backend.activeAccountId === "")
-                                            accountsDialog.open()
-                                        else if (statusMenu.opened)
-                                            statusMenu.close()
-                                        else
-                                            statusMenu.open()
-                                    }
-                                }
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 8
-                                    anchors.rightMargin: 8
-                                    spacing: 10
-
-                                    Rectangle {
-                                        Layout.preferredWidth: 10
-                                        Layout.preferredHeight: 10
-                                        radius: 5
-                                        color: backend.activeAccountState === "registered"
-                                            ? win.statusGreen
-                                            : backend.activeAccountState === "registering"
-                                                ? win.statusYellow
-                                                : backend.activeAccountState === "failed"
-                                                    ? win.statusRed
-                                                    : win.mutedText
-                                    }
-
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 1
-                                        Label {
-                                            objectName: "activeAccountLabel"
-                                            text: backend.activeAccountLabel !== "" ? backend.activeAccountLabel : qsTr("No SIP account")
-                                            font.weight: Font.DemiBold
-                                            font.pixelSize: 13
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-                                        Label {
-                                            text: win.accountStatusLabel(backend.activeAccountState)
-                                            font.pixelSize: 11
-                                            color: win.mutedText
-                                            elide: Text.ElideRight
-                                            Layout.fillWidth: true
-                                        }
-                                    }
-
-                                    AppIcon {
-                                        visible: backend.activeAccountId !== ""
-                                        Layout.preferredWidth: 13
-                                        Layout.preferredHeight: 13
-                                        name: "chevron-down"
-                                        color: win.mutedText
-                                    }
-                                }
-
-                                // Status switcher dropdown (Available / Offline) with full keyboard nav
-                                Popup {
-                                    id: statusMenu
-                                    objectName: "statusMenu"
-                                    y: accountHeaderCard.height + 4
-                                    width: Math.max(accountHeaderCard.width, 190)
-                                    padding: 4
-                                    focus: true
-                                    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
-
-                                    property int highlightedIndex: 0
-
-                                    function commitStatus(idx) {
-                                        if (idx === 0)
-                                            backend.registerAccount(backend.activeAccountId)
-                                        else
-                                            backend.unregisterAccount(backend.activeAccountId)
-                                        statusMenu.close()
-                                    }
-
-                                    onOpened: {
-                                        highlightedIndex = (backend.activeAccountState === "registered"
-                                                            || backend.activeAccountState === "registering") ? 0 : 1
-                                        statusMenuCol.forceActiveFocus()
-                                    }
-
-                                    background: Rectangle {
-                                        color: theme.background
-                                        border.color: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.18)
-                                        border.width: 1
-                                        radius: Math.min(8, theme.radius + 3)
-                                    }
-
-                                    contentItem: ColumnLayout {
-                                        id: statusMenuCol
-                                        spacing: 2
-                                        focus: true
-                                        LayoutMirroring.enabled: win.rightToLeft
-                                        LayoutMirroring.childrenInherit: true
-
-                                        Keys.onUpPressed: event => {
-                                            statusMenu.highlightedIndex = (statusMenu.highlightedIndex + 1) % 2
-                                            event.accepted = true
-                                        }
-                                        Keys.onDownPressed: event => {
-                                            statusMenu.highlightedIndex = (statusMenu.highlightedIndex + 1) % 2
-                                            event.accepted = true
-                                        }
-                                        Keys.onReturnPressed: event => {
-                                            statusMenu.commitStatus(statusMenu.highlightedIndex)
-                                            event.accepted = true
-                                        }
-                                        Keys.onEnterPressed: event => {
-                                            statusMenu.commitStatus(statusMenu.highlightedIndex)
-                                            event.accepted = true
-                                        }
-                                        Keys.onSpacePressed: event => {
-                                            statusMenu.commitStatus(statusMenu.highlightedIndex)
-                                            event.accepted = true
-                                        }
-
-                                        Repeater {
-                                            model: [
-                                                { online: true, label: qsTr("Available"), dot: win.statusGreen },
-                                                { online: false, label: qsTr("Offline"), dot: win.mutedText }
-                                            ]
-                                            delegate: AbstractButton {
-                                                id: statusOpt
-                                                required property int index
-                                                required property var modelData
-                                                readonly property bool isSelected: modelData.online
-                                                    ? (backend.activeAccountState === "registered" || backend.activeAccountState === "registering")
-                                                    : (backend.activeAccountState === "unregistered" || backend.activeAccountState === "failed")
-                                                readonly property bool isHighlighted: statusMenu.highlightedIndex === index
-
-                                                Layout.fillWidth: true
-                                                implicitHeight: 34
-                                                padding: 0
-                                                topInset: 0
-                                                bottomInset: 0
-                                                leftInset: 0
-                                                rightInset: 0
-                                                hoverEnabled: true
-
-                                                HoverHandler {
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onHoveredChanged: if (hovered) statusMenu.highlightedIndex = statusOpt.index
-                                                }
-
-                                                onClicked: statusMenu.commitStatus(statusOpt.index)
-
-                                                contentItem: RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 10
-                                                    anchors.rightMargin: 10
-                                                    spacing: 8
-
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 8
-                                                        Layout.preferredHeight: 8
-                                                        radius: 4
-                                                        color: statusOpt.modelData.dot
-                                                    }
-                                                    Label {
-                                                        Layout.fillWidth: true
-                                                        text: statusOpt.modelData.label
-                                                        font.pixelSize: 13
-                                                        font.weight: statusOpt.isSelected ? Font.DemiBold : Font.Normal
-                                                        color: statusOpt.isSelected ? theme.accent : theme.foreground
-                                                        verticalAlignment: Text.AlignVCenter
-                                                    }
-                                                    AppIcon {
-                                                        visible: statusOpt.isSelected
-                                                        Layout.preferredWidth: 14
-                                                        Layout.preferredHeight: 14
-                                                        name: "check"
-                                                        color: theme.accent
-                                                    }
-                                                }
-
-                                                background: Rectangle {
-                                                    radius: Math.min(4, theme.radius + 1)
-                                                    color: statusOpt.down
-                                                        ? win.surfacePressed
-                                                        : (statusOpt.hovered || statusOpt.isHighlighted)
-                                                            ? win.surfaceHover
-                                                            : "transparent"
-                                                    border.color: statusOpt.isHighlighted ? theme.accent : "transparent"
-                                                    border.width: statusOpt.isHighlighted ? 1 : 0
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            IconButton {
-                                objectName: "accountsButton"
-                                iconName: "account"
-                                tooltipText: qsTr("Manage SIP accounts")
-                                onClicked: accountsDialog.open()
-                            }
-                            IconButton {
-                                objectName: "devicesButton"
-                                iconName: "sliders"
-                                tooltipText: qsTr("Audio and video devices")
-                                onClicked: preferencesDialog.open()
-                            }
-                            IconButton {
-                                objectName: "shortcutsButton"
-                                iconName: "keyboard"
-                                tooltipText: qsTr("Keyboard shortcuts")
-                                onClicked: shortcutsOverlay.open()
-                            }
-                            IconButton {
-                                objectName: "quitButton"
-                                iconName: "power"
-                                tooltipText: qsTr("Quit Omasip")
-                                onClicked: win.quitApp()
-                            }
-                        }
 
                         // Sleek search field with leading icon and clear action
                         Rectangle {
@@ -1112,66 +1172,6 @@ ApplicationWindow {
                             anchors.margins: win.compact ? 10 : 20
                             spacing: win.compact ? 8 : 12
 
-                            // Compact mobile top header bar when on Dialpad tab
-                            RowLayout {
-                                visible: win.compact
-                                Layout.fillWidth: true
-                                spacing: 6
-
-                                Rectangle {
-                                    Layout.preferredWidth: 10
-                                    Layout.preferredHeight: 10
-                                    radius: 5
-                                    color: backend.activeAccountState === "registered"
-                                        ? win.statusGreen
-                                        : backend.activeAccountState === "registering"
-                                            ? win.statusYellow
-                                            : backend.activeAccountState === "failed"
-                                                ? win.statusRed
-                                                : win.mutedText
-                                }
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 0
-                                    Label {
-                                        text: backend.activeAccountLabel !== "" ? backend.activeAccountLabel : qsTr("No SIP account")
-                                        font.weight: Font.DemiBold
-                                        font.pixelSize: 13
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                    Label {
-                                        text: win.accountStatusLabel(backend.activeAccountState)
-                                        font.pixelSize: 11
-                                        color: win.mutedText
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
-                                }
-                                IconButton {
-                                    iconName: "account"
-                                    implicitWidth: 38
-                                    implicitHeight: 38
-                                    tooltipText: qsTr("Manage SIP accounts")
-                                    onClicked: accountsDialog.open()
-                                }
-                                IconButton {
-                                    iconName: "sliders"
-                                    implicitWidth: 38
-                                    implicitHeight: 38
-                                    tooltipText: qsTr("Audio and video devices")
-                                    onClicked: preferencesDialog.open()
-                                }
-                                IconButton {
-                                    visible: Qt.platform.os !== "android"
-                                    iconName: "power"
-                                    implicitWidth: 38
-                                    implicitHeight: 38
-                                    tooltipText: qsTr("Quit Omasip")
-                                    onClicked: win.quitApp()
-                                }
-                            }
-
                             Item { Layout.fillHeight: true }
 
                             // Framed dialpad card: scales up comfortably on large screens, stays compact on mobile
@@ -1179,7 +1179,7 @@ ApplicationWindow {
                                 id: dialCard
                                 readonly property bool tightVertical: dialPane.height < 470
                                 readonly property bool spacious: !win.compact && dialPane.width >= 640 && dialPane.height >= 620
-                                readonly property int keyHeight: Math.max(36, Math.min(spacious ? 68 : 52, Math.floor((dialPane.height - (win.compact ? 216 : (spacious ? 260 : 204))) / 4)))
+                                readonly property int keyHeight: Math.max(36, Math.min(spacious ? 68 : 52, Math.floor((dialPane.height - (win.compact ? 168 : (spacious ? 260 : 204))) / 4)))
                                 readonly property int actionHeight: spacious ? 50 : (tightVertical ? 40 : 44)
                                 readonly property int inputHeight: spacious ? 60 : (tightVertical ? 44 : 50)
                                 readonly property int cardPad: win.compact ? 4 : (spacious ? 26 : 18)
