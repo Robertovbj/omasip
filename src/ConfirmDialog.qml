@@ -28,6 +28,8 @@ Popup {
     readonly property color hairline: Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, theme.light ? 0.12 : 0.11)
     readonly property color mutedText: theme.colors.muted || Qt.rgba(theme.foreground.r, theme.foreground.g, theme.foreground.b, 0.65)
 
+    onOpened: cancelBtn.forceActiveFocus()
+
     Overlay.modal: Rectangle {
         color: Qt.rgba(0, 0, 0, theme.light ? 0.35 : 0.62)
     }
@@ -86,17 +88,27 @@ Popup {
             spacing: 10
             Item { Layout.fillWidth: true }
             AppButton {
+                id: cancelBtn
                 ghost: true
                 implicitHeight: 36
                 text: qsTr("Cancel")
+                KeyNavigation.left: confirmBtn
+                KeyNavigation.right: confirmBtn
+                Keys.onReturnPressed: event => { root.close(); event.accepted = true }
+                Keys.onEnterPressed: event => { root.close(); event.accepted = true }
                 onClicked: root.close()
             }
             AppButton {
+                id: confirmBtn
                 objectName: "confirmActionButton"
                 danger: root.destructive
                 primary: !root.destructive
                 implicitHeight: 36
                 text: root.confirmText
+                KeyNavigation.left: cancelBtn
+                KeyNavigation.right: cancelBtn
+                Keys.onReturnPressed: event => { root.close(); root.confirmed(); event.accepted = true }
+                Keys.onEnterPressed: event => { root.close(); root.confirmed(); event.accepted = true }
                 onClicked: {
                     root.close()
                     root.confirmed()
