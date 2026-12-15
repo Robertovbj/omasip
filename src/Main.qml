@@ -270,7 +270,7 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Omasip"
                     font.pixelSize: 22
-                    font.bold: true
+                    font.weight: Font.DemiBold
                     color: logoHover.hovered ? win.mixColor(theme.accent, theme.foreground, 0.15) : theme.accent
 
                     ToolTip.visible: !win.compact && logoHover.hovered
