@@ -560,12 +560,90 @@ void PjsipEngine::refreshDevices() {
 
 #else
 
-struct PjsipEngine::Impl {};
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QSet>
+#include <QStandardPaths>
 
-PjsipEngine::PjsipEngine(QObject *parent) : SipEngine(parent), m_impl(std::make_unique<Impl>()) {}
+struct PjsipEngine::Impl {
+    PjsipEngine *owner = nullptr;
+    QList<SipDevice> inputs;
+    QList<SipDevice> outputs;
+    QList<SipDevice> videos;
+    QString selectedInput;
+    QString selectedOutput;
+    QString selectedVideo;
+
+    void probeVideoDevices() {
+        QList<SipDevice> found;
+        QSet<QString> seenNames;
+        QDir v4l(QStringLiteral("/sys/class/video4linux"));
+        for (const QString &entry : v4l.entryList({QStringLiteral("video*")}, QDir::Dirs, QDir::Name)) {
+            QFile nameFile(v4l.filePath(entry + QStringLiteral("/name")));
+            if (!nameFile.open(QIODevice::ReadOnly))
+                continue;
+            const QString label = QString::fromUtf8(nameFile.readAll()).trimmed();
+            if (label.isEmpty() || seenNames.contains(label))
+                continue;
+            seenNames.insert(label);
+            found.append({QStringLiteral("/dev/") + entry, label, false, false, true});
+        }
+        videos = found;
+    }
+
+    void probePulseDevices() {
+        const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+        if (pactl.isEmpty())
+            return;
+
+        auto runPactl = [this, pactl](const QString &kind, bool isInput) {
+            auto *proc = new QProcess(owner);
+            QObject::connect(proc, &QProcess::finished, owner, [this, proc, isInput](int code, QProcess::ExitStatus status) {
+                const QByteArray raw = proc->readAllStandardOutput();
+                proc->deleteLater();
+                if (status != QProcess::NormalExit || code != 0)
+                    return;
+                const QJsonDocument doc = QJsonDocument::fromJson(raw);
+                if (!doc.isArray())
+                    return;
+
+                QList<SipDevice> found;
+                for (const QJsonValue &v : doc.array()) {
+                    const QJsonObject obj = v.toObject();
+                    const QString name = obj.value(QStringLiteral("name")).toString();
+                    if (name.isEmpty())
+                        continue;
+                    if (isInput && name.endsWith(QStringLiteral(".monitor")))
+                        continue;
+                    const QString desc = obj.value(QStringLiteral("description")).toString();
+                    found.append({name, desc.isEmpty() ? name : desc, isInput, !isInput, false});
+                }
+                if (isInput)
+                    inputs = found;
+                else
+                    outputs = found;
+                emit owner->devicesChanged();
+            });
+            proc->start(pactl, {QStringLiteral("--format=json"), QStringLiteral("list"), kind});
+        };
+
+        runPactl(QStringLiteral("sources"), true);
+        runPactl(QStringLiteral("sinks"), false);
+    }
+};
+
+PjsipEngine::PjsipEngine(QObject *parent) : SipEngine(parent), m_impl(std::make_unique<Impl>()) {
+    m_impl->owner = this;
+}
+
 PjsipEngine::~PjsipEngine() = default;
 
 bool PjsipEngine::initialize(QString *error) {
+    refreshDevices();
     if (error)
         *error = QStringLiteral("libpjproject is not installed; rebuild with pjproject to place live SIP calls.");
     return false;
@@ -586,12 +664,16 @@ void PjsipEngine::blindTransfer(int, const QString &) {}
 void PjsipEngine::attendedTransfer(int, int) {}
 void PjsipEngine::setVideoEnabled(int, bool) {}
 void PjsipEngine::sendMessage(const QString &, const QString &, const QString &) {}
-QList<SipDevice> PjsipEngine::audioInputDevices() const { return {}; }
-QList<SipDevice> PjsipEngine::audioOutputDevices() const { return {}; }
-QList<SipDevice> PjsipEngine::videoCaptureDevices() const { return {}; }
-void PjsipEngine::setAudioInputDevice(const QString &) {}
-void PjsipEngine::setAudioOutputDevice(const QString &) {}
-void PjsipEngine::setVideoCaptureDevice(const QString &) {}
-void PjsipEngine::refreshDevices() { emit devicesChanged(); }
+QList<SipDevice> PjsipEngine::audioInputDevices() const { return m_impl->inputs; }
+QList<SipDevice> PjsipEngine::audioOutputDevices() const { return m_impl->outputs; }
+QList<SipDevice> PjsipEngine::videoCaptureDevices() const { return m_impl->videos; }
+void PjsipEngine::setAudioInputDevice(const QString &deviceId) { m_impl->selectedInput = deviceId; }
+void PjsipEngine::setAudioOutputDevice(const QString &deviceId) { m_impl->selectedOutput = deviceId; }
+void PjsipEngine::setVideoCaptureDevice(const QString &deviceId) { m_impl->selectedVideo = deviceId; }
+void PjsipEngine::refreshDevices() {
+    m_impl->probeVideoDevices();
+    m_impl->probePulseDevices();
+    emit devicesChanged();
+}
 
 #endif

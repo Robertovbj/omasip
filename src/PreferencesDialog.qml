@@ -51,7 +51,7 @@ Popup {
             AppIcon {
                 Layout.preferredWidth: 18
                 Layout.preferredHeight: 18
-                name: "settings"
+                name: "sliders"
                 color: theme.accent
             }
             Label {

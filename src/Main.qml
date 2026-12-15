@@ -318,7 +318,7 @@ ApplicationWindow {
                             }
                             IconButton {
                                 objectName: "devicesButton"
-                                iconName: "settings"
+                                iconName: "sliders"
                                 tooltipText: qsTr("Audio and video devices")
                                 onClicked: preferencesDialog.open()
                             }

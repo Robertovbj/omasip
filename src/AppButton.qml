@@ -2,9 +2,10 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-// Refined button primitive with primary/secondary/danger/ghost variants,
-// optional leading vector icon, smooth 140ms hover transitions, and focus ring.
-Button {
+// Refined button primitive built on AbstractButton (avoiding Material Button's
+// vertical insets/padding that push text off-center), with primary/secondary/
+// danger/ghost variants, optional leading vector icon, and focus ring.
+AbstractButton {
     id: control
 
     property bool primary: false
@@ -14,8 +15,15 @@ Button {
     property int iconSize: 15
 
     implicitHeight: 40
+    implicitWidth: Math.max(84, contentRow.implicitWidth + leftPadding + rightPadding)
     leftPadding: 14
     rightPadding: 14
+    topPadding: 0
+    bottomPadding: 0
+    topInset: 0
+    bottomInset: 0
+    leftInset: 0
+    rightInset: 0
     focusPolicy: Qt.TabFocus
 
     readonly property color fgColor: !control.enabled
@@ -31,12 +39,14 @@ Button {
     }
 
     contentItem: RowLayout {
+        id: contentRow
         spacing: 7
         Item { Layout.fillWidth: true }
         AppIcon {
             visible: control.iconName !== ""
             Layout.preferredWidth: control.iconSize
             Layout.preferredHeight: control.iconSize
+            Layout.alignment: Qt.AlignVCenter
             name: control.iconName
             color: control.fgColor
             opacity: control.enabled ? 1.0 : 0.5
@@ -49,6 +59,7 @@ Button {
             color: control.fgColor
             opacity: control.enabled ? 1.0 : 0.55
             elide: Text.ElideRight
+            Layout.alignment: Qt.AlignVCenter
         }
         Item { Layout.fillWidth: true }
     }

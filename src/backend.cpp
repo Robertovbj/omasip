@@ -50,12 +50,13 @@ void Backend::init(std::unique_ptr<SipEngine> engine, const QString &dbPath, con
         emit callTimerChanged();
     });
 
+    wireEngine();
+
     QString initError;
     if (!m_engine->initialize(&initError)) {
         m_engineWarning = initError;
     }
 
-    wireEngine();
     loadAccounts();
     reloadContacts();
     reloadHistory();
@@ -176,7 +177,18 @@ void Backend::wireEngine() {
                 }
             });
 
-    connect(m_engine.get(), &SipEngine::devicesChanged, this, &Backend::devicesChanged);
+    connect(m_engine.get(), &SipEngine::devicesChanged, this, [this] {
+        const auto ins = m_engine->audioInputDevices();
+        if (m_selectedAudioInput.isEmpty() && !ins.isEmpty())
+            m_selectedAudioInput = ins.first().id;
+        const auto outs = m_engine->audioOutputDevices();
+        if (m_selectedAudioOutput.isEmpty() && !outs.isEmpty())
+            m_selectedAudioOutput = outs.first().id;
+        const auto vids = m_engine->videoCaptureDevices();
+        if (m_selectedVideoDevice.isEmpty() && !vids.isEmpty())
+            m_selectedVideoDevice = vids.first().id;
+        emit devicesChanged();
+    });
 }
 
 void Backend::loadAccounts() {
