@@ -64,6 +64,11 @@ int main(int argc, char *argv[]) {
     // matching Omajim and Omapass.
     QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
 #endif
+#if !defined(Q_OS_WIN) && !defined(Q_OS_MACOS) && !defined(Q_OS_ANDROID)
+    // Omarchy's Glassy and Transparent windows need a see-through alpha buffer
+    // requested up front; surfaces stay opaque until Omarchy enables transparency.
+    QQuickWindow::setDefaultAlphaBuffer(true);
+#endif
 
     QQuickStyle::setStyle("Material");
 

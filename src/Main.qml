@@ -11,7 +11,7 @@ ApplicationWindow {
     minimumHeight: Qt.platform.os === "android" ? 0 : 520
     visible: true
     title: "Omasip"
-    color: theme.background
+    color: win.glassBackground
 
     // Closing the window follows the user's preference (default: stay alive
     // in the system tray so incoming SIP calls keep arriving). Only Ctrl+Q or
@@ -93,6 +93,8 @@ ApplicationWindow {
     }
 
     readonly property color panelColor: mixColor(theme.background, theme.foreground, 0.025)
+    readonly property color glassBackground: Qt.rgba(theme.background.r, theme.background.g, theme.background.b, theme.surfaceOpacity)
+    readonly property color glassPanel: Qt.rgba(panelColor.r, panelColor.g, panelColor.b, theme.surfaceOpacity)
     readonly property color hairline: mixColor(theme.background, theme.foreground, theme.light ? 0.14 : 0.16)
     readonly property color surfaceSubtle: mixColor(theme.background, theme.foreground, theme.light ? 0.04 : 0.05)
     readonly property color surfaceHover: mixColor(theme.background, theme.accent, 0.22)
@@ -258,7 +260,7 @@ ApplicationWindow {
                 objectName: "topBar"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 60
-                color: win.panelColor
+                color: win.glassPanel
                 z: 10
 
                 // App wordmark on the left (clickable for keyboard shortcuts, like Omajim)
@@ -716,7 +718,7 @@ ApplicationWindow {
                         ? win.width
                         : Math.max(250, Math.min(Math.min(540, Math.round(win.width * 0.52)), Math.round(win.sidebarWidth)))
                     Layout.fillHeight: true
-                    color: win.panelColor
+                    color: win.glassPanel
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -2034,7 +2036,7 @@ ApplicationWindow {
                 visible: !win.compact
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
-                color: win.panelColor
+                color: win.glassPanel
 
                 Rectangle {
                     anchors.left: parent.left
@@ -2280,7 +2282,7 @@ ApplicationWindow {
                 visible: win.compact && !backend.inCall
                 Layout.fillWidth: true
                 Layout.preferredHeight: 58
-                color: win.panelColor
+                color: win.glassPanel
 
                 Rectangle {
                     anchors.left: parent.left

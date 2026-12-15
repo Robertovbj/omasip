@@ -20,6 +20,9 @@ class Theme : public QObject {
     Q_PROPERTY(QVariantMap colors READ colors NOTIFY changed)
     Q_PROPERTY(bool light READ light NOTIFY changed)
     Q_PROPERTY(int radius READ radius NOTIFY changed)
+    Q_PROPERTY(double surfaceOpacity READ surfaceOpacity NOTIFY changed)
+    Q_PROPERTY(bool glassy READ glassy NOTIFY changed)
+    Q_PROPERTY(bool translucent READ translucent NOTIFY changed)
     Q_PROPERTY(QString scheme READ scheme WRITE setScheme NOTIFY changed)
     Q_PROPERTY(QVariantList schemes READ schemes CONSTANT)
 
@@ -36,7 +39,13 @@ public:
     QVariantMap colors() const;
     bool light() const { return m_light; }
     int radius() const { return m_radius; }
+    double surfaceOpacity() const { return m_surfaceOpacity; }
+    bool glassy() const { return m_surfaceOpacity <= glassOpacity + 0.001; }
+    bool translucent() const { return m_surfaceOpacity < 1.0; }
     QString scheme() const { return m_scheme; }
+
+    static constexpr double glassOpacity = 0.75;
+    static constexpr double transparentOpacity = 0.96;
     void setScheme(const QString &scheme);
     QVariantList schemes() const;
 
@@ -63,6 +72,7 @@ private:
     QTimer m_debounce;
     QString m_hyprctl;
     int m_radius = 0;
+    double m_surfaceOpacity = 1.0;
     bool m_roundingAgain = false;
     QProcess m_roundingProcess;
     QTimer m_roundingTimeout;

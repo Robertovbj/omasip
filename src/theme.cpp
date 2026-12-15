@@ -274,12 +274,20 @@ void Theme::reload() {
     QString ancestor = m_directory;
     while (!QFileInfo::exists(ancestor) && ancestor != "/")
         ancestor = QFileInfo(ancestor).absolutePath();
+    const QString toggles = QFileInfo(m_directory).absolutePath() + "/toggles";
     QStringList candidates{ancestor, QFileInfo(ancestor).absolutePath(), m_directory,
-                           m_directory + "/theme", m_directory + "/theme/colors.toml"};
+                           m_directory + "/theme", m_directory + "/theme/colors.toml",
+                           toggles, toggles + "/hypr"};
     candidates.removeDuplicates();
     for (const auto &path : candidates)
         if (QFileInfo::exists(path))
             m_watcher.addPath(path);
+
+    const QString omarchyColorsPath = m_directory + "/theme/colors.toml";
+    const bool omarchy = QFileInfo::exists(omarchyColorsPath);
+    const bool opaque = !omarchy || QFileInfo::exists(toggles + "/hypr/window-opaque.lua");
+    const bool glassy = !opaque && QFileInfo::exists(toggles + "/hypr/window-glassy.lua");
+    const double opacity = opaque ? 1.0 : (glassy ? glassOpacity : transparentOpacity);
 
     Palette palette;
     if (m_scheme == "dark") {
@@ -290,16 +298,17 @@ void Theme::reload() {
         palette.light = true;
     } else if (m_scheme != "auto") {
         const QString customPath = themeDirectoryForScheme(m_scheme);
-        palette = customPath.isEmpty() ? readThemeColors(m_directory + "/theme/colors.toml")
+        palette = customPath.isEmpty() ? readThemeColors(omarchyColorsPath)
                                        : readThemeColors(customPath);
     } else {
-        palette = readThemeColors(m_directory + "/theme/colors.toml");
+        palette = readThemeColors(omarchyColorsPath);
     }
 
     const bool light = palette.colors.isEmpty() ? false : palette.light;
-    if (palette.colors != m_colors || light != m_light) {
+    if (palette.colors != m_colors || light != m_light || !qFuzzyCompare(opacity, m_surfaceOpacity)) {
         m_colors = palette.colors;
         m_light = light;
+        m_surfaceOpacity = opacity;
         emit changed();
     }
 }
