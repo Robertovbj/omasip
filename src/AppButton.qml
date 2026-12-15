@@ -15,7 +15,7 @@ AbstractButton {
     property int iconSize: 15
 
     implicitHeight: 40
-    implicitWidth: Math.max(84, contentRow.implicitWidth + leftPadding + rightPadding)
+    implicitWidth: Math.max(control.text === "" ? 40 : 84, contentRow.implicitWidth + leftPadding + rightPadding)
     leftPadding: 14
     rightPadding: 14
     topPadding: 0

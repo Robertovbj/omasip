@@ -1346,10 +1346,14 @@ ApplicationWindow {
 
                     // Mode 1: Active Call
                     Item {
+                        id: activeCallPane
+                        readonly property bool mobileCall: width < 460
+                        readonly property bool mediumCall: width >= 460 && width < 660
+
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: 28
-                            spacing: 18
+                            anchors.margins: activeCallPane.mobileCall ? 16 : 28
+                            spacing: activeCallPane.mobileCall ? 14 : 18
 
                             // Multi-call bar when more than one call is active
                             RowLayout {
@@ -1361,6 +1365,7 @@ ApplicationWindow {
                                     model: backend.activeCalls
                                     delegate: AppButton {
                                         required property var modelData
+                                        Layout.fillWidth: true
                                         primary: modelData.active
                                         text: modelData.remoteName + (modelData.onHold ? " (" + qsTr("On hold") + ")" : "")
                                         onClicked: backend.switchActiveCall(modelData.callId)
@@ -1376,7 +1381,7 @@ ApplicationWindow {
                                 Layout.fillWidth: true
                                 Layout.maximumWidth: 640
                                 Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredHeight: 260
+                                Layout.preferredHeight: activeCallPane.mobileCall ? 190 : 260
                                 radius: Math.min(12, theme.radius + 6)
                                 color: win.surfaceSubtle
                                 border.color: win.hairline
@@ -1384,6 +1389,7 @@ ApplicationWindow {
 
                                 ColumnLayout {
                                     anchors.centerIn: parent
+                                    width: parent.width - 24
                                     spacing: 8
                                     AppIcon {
                                         Layout.preferredWidth: 32
@@ -1396,32 +1402,43 @@ ApplicationWindow {
                                         text: qsTr("Video call active")
                                         font.weight: Font.DemiBold
                                         font.pixelSize: 16
-                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
                                     }
                                     Label {
                                         text: backend.callRemoteName
                                         color: win.mutedText
-                                        Layout.alignment: Qt.AlignHCenter
+                                        Layout.fillWidth: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideMiddle
                                     }
                                 }
                             }
 
                             ColumnLayout {
+                                Layout.fillWidth: true
+                                Layout.maximumWidth: 560
                                 Layout.alignment: Qt.AlignHCenter
                                 spacing: 6
 
                                 Label {
                                     objectName: "activeCallName"
                                     text: backend.callRemoteName
-                                    font.pixelSize: 28
+                                    font.pixelSize: activeCallPane.mobileCall ? 20 : 26
                                     font.weight: Font.DemiBold
-                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideMiddle
                                 }
                                 Label {
+                                    visible: backend.callRemoteUri !== "" && backend.callRemoteUri !== backend.callRemoteName
                                     text: backend.callRemoteUri
                                     font.pixelSize: 13
                                     color: win.mutedText
-                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideMiddle
                                 }
                                 Label {
                                     objectName: "activeCallState"
@@ -1430,7 +1447,8 @@ ApplicationWindow {
                                     font.pixelSize: 14
                                     font.weight: Font.Medium
                                     color: theme.accent
-                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
                                 }
                             }
 
@@ -1448,7 +1466,7 @@ ApplicationWindow {
                                     model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]
                                     delegate: AppButton {
                                         required property string modelData
-                                        Layout.preferredWidth: 64
+                                        Layout.preferredWidth: activeCallPane.mobileCall ? 76 : 64
                                         Layout.preferredHeight: 42
                                         text: modelData
                                         onClicked: backend.sendDtmf(modelData)
@@ -1456,60 +1474,80 @@ ApplicationWindow {
                                 }
                             }
 
-                            // Attended transfer consultation bar
+                            // Attended transfer consultation bar (stacks cleanly on narrow/mobile screens)
                             Rectangle {
                                 visible: backend.attendedTransferPending
                                 Layout.fillWidth: true
                                 Layout.maximumWidth: 580
                                 Layout.alignment: Qt.AlignHCenter
-                                implicitHeight: 54
+                                implicitHeight: consultCol.implicitHeight + 20
                                 radius: Math.min(8, theme.radius + 3)
                                 color: win.surfaceSubtle
                                 border.color: theme.accent
                                 border.width: 1
 
-                                RowLayout {
+                                GridLayout {
+                                    id: consultCol
                                     anchors.fill: parent
-                                    anchors.leftMargin: 14
-                                    anchors.rightMargin: 10
-                                    spacing: 10
+                                    anchors.margins: 10
+                                    columns: activeCallPane.width < 520 ? 1 : 2
+                                    columnSpacing: 10
+                                    rowSpacing: 8
 
-                                    AppIcon {
-                                        Layout.preferredWidth: 16
-                                        Layout.preferredHeight: 16
-                                        name: "transfer"
-                                        color: theme.accent
-                                    }
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: qsTr("Consulting before transferring %1").arg(backend.transferOriginName)
-                                        font.pixelSize: 13
-                                        elide: Text.ElideRight
+                                        spacing: 8
+
+                                        AppIcon {
+                                            Layout.preferredWidth: 16
+                                            Layout.preferredHeight: 16
+                                            name: "transfer"
+                                            color: theme.accent
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: qsTr("Consulting before transferring %1").arg(backend.transferOriginName)
+                                            font.pixelSize: 13
+                                            elide: Text.ElideRight
+                                        }
                                     }
-                                    AppButton {
-                                        primary: true
-                                        implicitHeight: 34
-                                        text: qsTr("Complete transfer")
-                                        onClicked: backend.completeAttendedTransfer()
-                                    }
-                                    AppButton {
-                                        ghost: true
-                                        implicitHeight: 34
-                                        text: qsTr("Cancel")
-                                        onClicked: backend.cancelAttendedTransfer()
+
+                                    RowLayout {
+                                        Layout.fillWidth: activeCallPane.width < 520
+                                        Layout.alignment: activeCallPane.width < 520 ? Qt.AlignRight : Qt.AlignVCenter
+                                        spacing: 8
+
+                                        AppButton {
+                                            primary: true
+                                            Layout.fillWidth: activeCallPane.width < 520
+                                            implicitHeight: 34
+                                            text: qsTr("Complete transfer")
+                                            onClicked: backend.completeAttendedTransfer()
+                                        }
+                                        AppButton {
+                                            ghost: true
+                                            implicitHeight: 34
+                                            text: qsTr("Cancel")
+                                            onClicked: backend.cancelAttendedTransfer()
+                                        }
                                     }
                                 }
                             }
 
-                            // Call control buttons (wraps cleanly into 3x2 grid on narrow/mobile screens)
+                            // Call control buttons: 2-col + full-width Hang up on mobile, 3x2 on medium, 6x1 on wide desktop
                             GridLayout {
+                                id: callControlsGrid
+                                Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                Layout.maximumWidth: activeCallPane.mobileCall ? 360 : (activeCallPane.mediumCall ? 460 : 900)
                                 Layout.alignment: Qt.AlignHCenter
-                                columns: win.compact ? 3 : 6
-                                columnSpacing: 10
-                                rowSpacing: 10
+                                columns: activeCallPane.mobileCall ? 2 : (activeCallPane.mediumCall ? 3 : 6)
+                                columnSpacing: activeCallPane.mobileCall ? 8 : 10
+                                rowSpacing: activeCallPane.mobileCall ? 8 : 10
 
                                 AppButton {
                                     objectName: "muteButton"
+                                    Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: backend.callMuted
                                     iconName: backend.callMuted ? "mic-off" : "mic"
                                     text: backend.callMuted ? qsTr("Unmute") : qsTr("Mute")
@@ -1517,6 +1555,8 @@ ApplicationWindow {
                                 }
                                 AppButton {
                                     objectName: "holdButton"
+                                    Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: backend.callOnHold
                                     iconName: backend.callOnHold ? "play" : "pause"
                                     text: backend.callOnHold ? qsTr("Resume") : qsTr("Hold")
@@ -1524,12 +1564,16 @@ ApplicationWindow {
                                 }
                                 AppButton {
                                     objectName: "videoToggleButton"
+                                    Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: backend.callVideoEnabled
                                     iconName: backend.callVideoEnabled ? "video" : "video-off"
                                     text: qsTr("Video")
                                     onClicked: backend.toggleVideo()
                                 }
                                 AppButton {
+                                    Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: win.showInCallKeypad
                                     iconName: "keypad"
                                     text: qsTr("Keypad")
@@ -1538,6 +1582,9 @@ ApplicationWindow {
                                 AppButton {
                                     id: transferBtn
                                     objectName: "transferButton"
+                                    Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.columnSpan: activeCallPane.mobileCall ? 2 : 1
+                                    Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     iconName: "transfer"
                                     text: qsTr("Transfer")
                                     onClicked: {
@@ -1550,8 +1597,9 @@ ApplicationWindow {
                                     Popup {
                                         id: transferMenu
                                         objectName: "transferMenu"
+                                        x: Math.round((transferBtn.width - width) / 2)
                                         y: -height - 6
-                                        width: 224
+                                        width: Math.min(224, activeCallPane.width - 24)
                                         padding: 4
                                         focus: true
                                         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
@@ -1670,6 +1718,9 @@ ApplicationWindow {
                                 }
                                 AppButton {
                                     objectName: "hangupButton"
+                                    Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.columnSpan: activeCallPane.mobileCall ? 2 : 1
+                                    Layout.preferredHeight: activeCallPane.mobileCall ? 48 : 38
                                     danger: true
                                     iconName: "phone-off"
                                     text: qsTr("Hang up")
@@ -1683,9 +1734,10 @@ ApplicationWindow {
 
                     // Mode 2: SIP SIMPLE Messages thread
                     Item {
+                        id: chatPane
                         ColumnLayout {
                             anchors.fill: parent
-                            anchors.margins: 18
+                            anchors.margins: chatPane.width < 460 ? 12 : 18
                             spacing: 12
 
                             RowLayout {
@@ -1710,10 +1762,11 @@ ApplicationWindow {
                                         Layout.fillWidth: true
                                     }
                                     Label {
+                                        visible: backend.currentChatUri !== "" && backend.currentChatUri !== backend.currentChatName
                                         text: backend.currentChatUri
                                         font.pixelSize: 11
                                         color: win.mutedText
-                                        elide: Text.ElideRight
+                                        elide: Text.ElideMiddle
                                         Layout.fillWidth: true
                                     }
                                 }
@@ -1721,13 +1774,21 @@ ApplicationWindow {
                                 AppButton {
                                     ghost: true
                                     iconName: "phone"
-                                    text: qsTr("Call")
+                                    text: chatPane.width < 420 ? "" : qsTr("Call")
+                                    leftPadding: chatPane.width < 420 ? 10 : 14
+                                    rightPadding: chatPane.width < 420 ? 10 : 14
+                                    ToolTip.visible: hovered && text === ""
+                                    ToolTip.text: qsTr("Call")
                                     onClicked: backend.dial(backend.currentChatUri, false)
                                 }
                                 AppButton {
                                     ghost: true
                                     iconName: "video"
-                                    text: qsTr("Video")
+                                    text: chatPane.width < 420 ? "" : qsTr("Video")
+                                    leftPadding: chatPane.width < 420 ? 10 : 14
+                                    rightPadding: chatPane.width < 420 ? 10 : 14
+                                    ToolTip.visible: hovered && text === ""
+                                    ToolTip.text: qsTr("Video")
                                     onClicked: backend.dial(backend.currentChatUri, true)
                                 }
                             }
