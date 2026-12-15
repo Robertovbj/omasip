@@ -173,7 +173,10 @@ struct PjsipEngine::Impl {
             info.onHold = heldCalls.value(ci.id, false);
             info.videoEnabled = videoCalls.value(ci.id, false);
             info.durationSeconds = static_cast<int>(ci.connectDuration.sec);
-            info.statusReason = QString::fromStdString(ci.lastReason);
+            if (ci.lastStatusCode > 0)
+                info.statusReason = QStringLiteral("%1 %2").arg(ci.lastStatusCode).arg(QString::fromStdString(ci.lastReason));
+            else
+                info.statusReason = QString::fromStdString(ci.lastReason);
         } catch (const pj::Error &) {
         }
         return info;
@@ -310,8 +313,9 @@ bool PjsipEngine::initialize(QString *error) {
     try {
         m_impl->endpoint.libCreate();
         pj::EpConfig epCfg;
-        epCfg.logConfig.level = 2;
-        epCfg.logConfig.consoleLevel = 0;
+        const bool debugSip = qEnvironmentVariableIntValue("OMASIP_SIP_DEBUG") > 0;
+        epCfg.logConfig.level = debugSip ? 4 : 2;
+        epCfg.logConfig.consoleLevel = debugSip ? 4 : 0;
         epCfg.uaConfig.userAgent = "Omasip/0.1";
         m_impl->endpoint.libInit(epCfg);
 

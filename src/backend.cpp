@@ -113,6 +113,11 @@ void Backend::wireEngine() {
                                 call.videoEnabled, duration, startedAt);
             reloadHistory();
 
+            if (!connected && call.direction == QStringLiteral("outgoing") && !call.statusReason.isEmpty()) {
+                m_statusMessage = call.statusReason;
+                emit statusChanged();
+            }
+
             if (m_notifier)
                 m_notifier->close(QStringLiteral("call:%1").arg(call.callId));
 
