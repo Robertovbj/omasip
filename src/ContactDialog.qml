@@ -111,14 +111,27 @@ Popup {
             label: qsTr("Notes (optional)")
         }
 
+        CheckBox {
+            id: favoriteCheck
+            text: qsTr("Favorite")
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-            CheckBox {
-                id: favoriteCheck
-                text: qsTr("Favorite")
-                Layout.fillWidth: true
+
+            AppButton {
+                objectName: "deleteContactButton"
+                visible: root.editingId > 0
+                danger: true
+                implicitHeight: 38
+                iconName: "trash"
+                text: qsTr("Delete")
+                onClicked: deleteContactConfirm.open()
             }
+
+            Item { Layout.fillWidth: true }
+
             AppButton {
                 objectName: "saveContactButton"
                 primary: true
@@ -137,6 +150,19 @@ Popup {
                     root.close()
                 }
             }
+        }
+    }
+
+    ConfirmDialog {
+        id: deleteContactConfirm
+        objectName: "deleteContactConfirm"
+        titleText: qsTr("Delete contact?")
+        messageText: qsTr("Remove %1 from your contacts?").arg(nameField.text.trim() !== "" ? nameField.text.trim() : uriField.text.trim())
+        confirmText: qsTr("Delete")
+        destructive: true
+        onConfirmed: {
+            backend.deleteContact(root.editingId)
+            root.close()
         }
     }
 }
