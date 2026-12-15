@@ -1188,6 +1188,7 @@ ApplicationWindow {
                                         LayoutMirroring.enabled: false
                                         LayoutMirroring.childrenInherit: true
                                         columns: 3
+                                        uniformCellWidths: true
                                         columnSpacing: dialCard.tightVertical ? 6 : 8
                                         rowSpacing: dialCard.tightVertical ? 6 : 8
 
@@ -1210,6 +1211,7 @@ ApplicationWindow {
                                                 id: dtmfKey
                                                 required property var modelData
                                                 Layout.fillWidth: true
+                                                Layout.preferredWidth: 1
                                                 Layout.preferredHeight: dialCard.keyHeight
                                                 padding: 0
                                                 topInset: 0
@@ -1553,6 +1555,7 @@ ApplicationWindow {
                                 Layout.maximumWidth: activeCallPane.mobileCall ? 360 : (activeCallPane.mediumCall ? 460 : 900)
                                 Layout.alignment: Qt.AlignHCenter
                                 columns: activeCallPane.mobileCall ? 2 : (activeCallPane.mediumCall ? 3 : 6)
+                                uniformCellWidths: activeCallPane.mobileCall || activeCallPane.mediumCall
                                 columnSpacing: activeCallPane.mobileCall ? 8 : 10
                                 rowSpacing: activeCallPane.mobileCall ? 8 : 10
 
