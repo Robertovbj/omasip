@@ -6,6 +6,7 @@
 #include <pjsua2.hpp>
 #include <QHash>
 #include <QMutex>
+#include <algorithm>
 
 namespace {
 
@@ -36,6 +37,32 @@ QString extractDisplayName(const QString &remoteInfo) {
             return name;
     }
     return remoteInfo;
+}
+
+bool isVirtualAlsaPlugin(const QString &name) {
+    static const QStringList ignored = {
+        QStringLiteral("null"),      QStringLiteral("lavrate"),   QStringLiteral("samplerate"),
+        QStringLiteral("speexrate"), QStringLiteral("speex"),     QStringLiteral("upmix"),
+        QStringLiteral("vdownmix"),  QStringLiteral("oss"),       QStringLiteral("jack"),
+    };
+    const QString lower = name.trimmed().toLower();
+    if (ignored.contains(lower))
+        return true;
+    return lower.startsWith(QStringLiteral("surround"))
+        || lower.startsWith(QStringLiteral("iec958"))
+        || lower.startsWith(QStringLiteral("dmix"))
+        || lower.startsWith(QStringLiteral("dsnoop"));
+}
+
+int devicePriority(const QString &name) {
+    const QString lower = name.trimmed().toLower();
+    if (lower == QStringLiteral("default"))
+        return 0;
+    if (lower == QStringLiteral("pipewire"))
+        return 1;
+    if (lower == QStringLiteral("pulse"))
+        return 2;
+    return 10;
 }
 
 class OmasipAccount;
@@ -233,6 +260,15 @@ bool PjsipEngine::initialize(QString *error) {
 
         m_impl->endpoint.libStart();
         m_impl->initialized = true;
+
+        // Pick "default" or "pipewire" on Linux ALSA instead of plugin #0 (e.g. lavrate).
+        const auto ins = audioInputDevices();
+        const auto outs = audioOutputDevices();
+        if (!ins.isEmpty())
+            setAudioInputDevice(ins.first().id);
+        if (!outs.isEmpty())
+            setAudioOutputDevice(outs.first().id);
+
         return true;
     } catch (const pj::Error &e) {
         if (error)
@@ -319,9 +355,27 @@ void PjsipEngine::unregisterAccount(const QString &accountId) {
 
 int PjsipEngine::makeCall(const QString &accountId, const QString &targetUri, bool withVideo) {
     auto acc = m_impl->accounts.value(accountId);
-    if (!acc)
+    if (!acc) {
+        emit engineError(QStringLiteral("SIP account is not registered."));
         return -1;
+    }
     try {
+        // Ensure a valid audio device is active before placing the call; if the
+        // machine has no capture mic, fall back to null sound device so the SIP
+        // INVITE still goes through instead of aborting.
+        try {
+            pj::AudDevManager &mgr = m_impl->endpoint.audDevManager();
+            if (m_impl->captureDevId >= 0)
+                mgr.setCaptureDev(m_impl->captureDevId);
+            if (m_impl->playbackDevId >= 0)
+                mgr.setPlaybackDev(m_impl->playbackDevId);
+        } catch (const pj::Error &) {
+            try {
+                m_impl->endpoint.audDevManager().setNullDev();
+            } catch (const pj::Error &) {
+            }
+        }
+
         auto call = std::make_shared<OmasipCall>(*acc, m_impl.get(), accountId, QStringLiteral("outgoing"));
         pj::CallOpParam prm(true);
         prm.opt.audioCount = 1;
@@ -332,7 +386,8 @@ int PjsipEngine::makeCall(const QString &accountId, const QString &targetUri, bo
         m_impl->videoCalls.insert(id, withVideo);
         emit callStateChanged(m_impl->snapshotCall(*call, accountId, QStringLiteral("outgoing")));
         return id;
-    } catch (const pj::Error &) {
+    } catch (const pj::Error &e) {
+        emit engineError(QString::fromStdString(e.info()));
         return -1;
     }
 }
@@ -474,9 +529,15 @@ QList<SipDevice> PjsipEngine::audioInputDevices() const {
     try {
         const auto devs = m_impl->endpoint.audDevManager().enumDev2();
         for (size_t i = 0; i < devs.size(); ++i) {
-            if (devs[i].inputCount > 0)
-                list.append({QString::number(i), QString::fromStdString(devs[i].name), true, false, false});
+            if (devs[i].inputCount > 0) {
+                const QString name = QString::fromStdString(devs[i].name);
+                if (!isVirtualAlsaPlugin(name))
+                    list.append({QString::number(i), name, true, false, false});
+            }
         }
+        std::stable_sort(list.begin(), list.end(), [](const SipDevice &a, const SipDevice &b) {
+            return devicePriority(a.name) < devicePriority(b.name);
+        });
     } catch (const pj::Error &) {
     }
     return list;
@@ -489,9 +550,15 @@ QList<SipDevice> PjsipEngine::audioOutputDevices() const {
     try {
         const auto devs = m_impl->endpoint.audDevManager().enumDev2();
         for (size_t i = 0; i < devs.size(); ++i) {
-            if (devs[i].outputCount > 0)
-                list.append({QString::number(i), QString::fromStdString(devs[i].name), false, true, false});
+            if (devs[i].outputCount > 0) {
+                const QString name = QString::fromStdString(devs[i].name);
+                if (!isVirtualAlsaPlugin(name))
+                    list.append({QString::number(i), name, false, true, false});
+            }
         }
+        std::stable_sort(list.begin(), list.end(), [](const SipDevice &a, const SipDevice &b) {
+            return devicePriority(a.name) < devicePriority(b.name);
+        });
     } catch (const pj::Error &) {
     }
     return list;
@@ -504,8 +571,14 @@ QList<SipDevice> PjsipEngine::videoCaptureDevices() const {
     try {
         const auto devs = m_impl->endpoint.vidDevManager().enumDev2();
         for (const auto &dev : devs) {
-            if (dev.dir & PJMEDIA_DIR_CAPTURE)
-                list.append({QString::number(dev.id), QString::fromStdString(dev.name), false, false, true});
+            if (dev.dir & PJMEDIA_DIR_CAPTURE) {
+                const QString name = QString::fromStdString(dev.name);
+                if (name.contains(QStringLiteral("Colorbar"), Qt::CaseInsensitive)
+                    || name.compare(QStringLiteral("Null"), Qt::CaseInsensitive) == 0) {
+                    continue;
+                }
+                list.append({QString::number(dev.id), name, false, false, true});
+            }
         }
     } catch (const pj::Error &) {
     }

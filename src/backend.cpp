@@ -189,6 +189,11 @@ void Backend::wireEngine() {
             m_selectedVideoDevice = vids.first().id;
         emit devicesChanged();
     });
+
+    connect(m_engine.get(), &SipEngine::engineError, this, [this](const QString &message) {
+        m_statusMessage = message;
+        emit statusChanged();
+    });
 }
 
 void Backend::loadAccounts() {
@@ -369,6 +374,13 @@ QVariantList Backend::videoCaptureDevices() const {
     return list;
 }
 
+void Backend::clearStatusMessage() {
+    if (m_statusMessage.isEmpty())
+        return;
+    m_statusMessage.clear();
+    emit statusChanged();
+}
+
 void Backend::appendDigit(const QString &digit) {
     if (digit.isEmpty())
         return;
@@ -390,9 +402,11 @@ void Backend::dial(const QString &target, bool withVideo) {
         return;
 
     const QString uri = resolveTargetUri(raw);
+    clearStatusMessage();
     const int id = m_engine->makeCall(m_activeAccountId, uri, withVideo);
     if (id < 0) {
-        m_statusMessage = m_engineWarning.isEmpty() ? QStringLiteral("call_failed") : m_engineWarning;
+        if (m_statusMessage.isEmpty())
+            m_statusMessage = m_engineWarning.isEmpty() ? QStringLiteral("Call failed") : m_engineWarning;
         emit statusChanged();
         return;
     }
@@ -673,8 +687,16 @@ QString Backend::resolveTargetUri(const QString &target) const {
     }
     if (clean.contains('@'))
         return QStringLiteral("sip:%1").arg(clean);
-    if (const SipAccountConfig *acc = findAccount(m_activeAccountId); acc && !acc->domain.isEmpty())
-        return QStringLiteral("sip:%1@%2").arg(clean, acc->domain);
+    if (const SipAccountConfig *acc = findAccount(m_activeAccountId); acc && !acc->domain.isEmpty()) {
+        QString uri = QStringLiteral("sip:%1@%2").arg(clean, acc->domain);
+        if (acc->port > 0 && acc->port != 5060)
+            uri += QStringLiteral(":%1").arg(acc->port);
+        if (acc->transport == QStringLiteral("tcp"))
+            uri += QStringLiteral(";transport=tcp");
+        else if (acc->transport == QStringLiteral("tls"))
+            uri += QStringLiteral(";transport=tls");
+        return uri;
+    }
     return clean;
 }
 

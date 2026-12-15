@@ -92,4 +92,5 @@ signals:
     void messageReceived(const QString &accountId, const QString &fromUri, const QString &fromName, const QString &body);
     void messageStatusChanged(const QString &accountId, const QString &targetUri, bool delivered, const QString &reason);
     void devicesChanged();
+    void engineError(const QString &message);
 };

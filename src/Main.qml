@@ -233,6 +233,50 @@ ApplicationWindow {
                 }
             }
 
+            // Live error / status banner so SIP or audio failures are never silent
+            Rectangle {
+                visible: backend.statusMessage !== ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: 38
+                color: Qt.rgba(win.statusRed.r, win.statusRed.g, win.statusRed.b, 0.16)
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 8
+                    spacing: 8
+
+                    AppIcon {
+                        Layout.preferredWidth: 15
+                        Layout.preferredHeight: 15
+                        name: "alert"
+                        color: win.statusRed
+                    }
+                    Label {
+                        text: backend.statusMessage
+                        font.pixelSize: 12
+                        color: theme.foreground
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                    }
+                    IconButton {
+                        iconName: "close"
+                        iconSize: 13
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        onClicked: backend.clearStatusMessage()
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: win.hairline
+                }
+            }
+
             // Main two-pane workspace
             RowLayout {
                 Layout.fillWidth: true

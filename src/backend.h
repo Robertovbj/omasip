@@ -123,6 +123,7 @@ public:
     QString selectedVideoDevice() const { return m_selectedVideoDevice; }
 
     // Dialing & active call actions
+    Q_INVOKABLE void clearStatusMessage();
     Q_INVOKABLE void appendDigit(const QString &digit);
     Q_INVOKABLE void backspaceDial();
     Q_INVOKABLE void dial(const QString &target = {}, bool withVideo = false);
