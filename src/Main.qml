@@ -138,9 +138,30 @@ ApplicationWindow {
 
     Shortcut { sequence: "A"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.answerIncoming(false) }
     Shortcut { sequence: "D"; enabled: !win.typing && backend.incomingRinging; onActivated: backend.declineIncoming() }
-    Shortcut { sequence: "M"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleMute() }
+    Shortcut {
+        sequence: "M"
+        enabled: !win.typing && (backend.inCall || (win.rightMode === 0 && backend.dialText.trim() !== ""))
+        onActivated: {
+            if (backend.inCall) {
+                backend.toggleMute()
+            } else {
+                backend.openChat(backend.dialText)
+                win.manualRightMode = 2
+            }
+        }
+    }
     Shortcut { sequence: "P"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleHold() }
-    Shortcut { sequence: "V"; enabled: !win.typing && backend.inCall; onActivated: backend.toggleVideo() }
+    Shortcut {
+        sequence: "V"
+        enabled: !win.typing && (backend.inCall || (win.rightMode === 0 && backend.dialText.trim() !== ""))
+        onActivated: {
+            if (backend.inCall)
+                backend.toggleVideo()
+            else
+                backend.dial(backend.dialText, true)
+        }
+    }
+    Shortcut { sequence: "K"; enabled: !win.typing && backend.inCall; onActivated: win.showInCallKeypad = !win.showInCallKeypad }
     Shortcut { sequence: "T"; enabled: !win.typing && backend.inCall; onActivated: transferDialog.open() }
     Shortcut {
         sequence: "Escape"

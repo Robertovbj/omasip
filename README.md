@@ -26,9 +26,10 @@ Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Oma
 | `Ctrl+O` | Audio, video and codecs |
 | `A` | Answer incoming call |
 | `D` | Decline incoming call |
-| `M` | Mute or unmute microphone |
+| `M` | Mute in call, or open message from dialpad |
 | `P` | Pause or resume call |
-| `V` | Toggle video |
+| `V` | Toggle video in call, or start video call from dialpad |
+| `K` | Show or hide in-call keypad |
 | `T` | Transfer active call |
 | `Esc` | Leave input, hang up, or close dialog |
 | `Ctrl+Q` | Quit Omasip |

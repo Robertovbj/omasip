@@ -81,9 +81,10 @@ Popup {
                     { key: "Ctrl+O", label: qsTr("Audio, video and codecs") },
                     { key: "A", label: qsTr("Answer incoming call") },
                     { key: "D", label: qsTr("Decline incoming call") },
-                    { key: "M", label: qsTr("Mute or unmute microphone") },
+                    { key: "M", label: qsTr("Mute in call, or message from dialpad") },
                     { key: "P", label: qsTr("Pause or resume call") },
-                    { key: "V", label: qsTr("Toggle video") },
+                    { key: "V", label: qsTr("Toggle video, or video call from dialpad") },
+                    { key: "K", label: qsTr("Show or hide in-call keypad") },
                     { key: "T", label: qsTr("Transfer active call") },
                     { key: "Esc", label: qsTr("Leave input, hang up, or close") },
                     { key: "Ctrl+Q", label: qsTr("Quit Omasip") }
