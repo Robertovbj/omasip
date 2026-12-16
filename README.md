@@ -1,5 +1,7 @@
 # Omasip
 
+[![CI](https://github.com/higorhgon/omasip/actions/workflows/ci.yml/badge.svg)](https://github.com/higorhgon/omasip/actions/workflows/ci.yml)
+
 ![Omasip main window](docs/screenshot.png)
 
 Keyboard-first SIP softphone built in C++ and Qt 6 / Qt Quick following the [Omarchy](https://omarchy.org) desktop conventions, powered by [PJSIP (`pjsua2`)](https://www.pjsip.org).
