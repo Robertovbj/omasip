@@ -248,7 +248,35 @@ Popup {
                             text: qsTr("Bring window to front on incoming calls")
                             checked: backend.raiseOnIncomingCall
                             KeyNavigation.up: notificationsCheck
+                            KeyNavigation.down: updatesCheck.visible ? updatesCheck : null
                             onToggled: backend.raiseOnIncomingCall = checked
+                        }
+
+                        Rectangle {
+                            visible: updater.supported
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 1
+                            color: root.hairline
+                        }
+
+                        Label {
+                            visible: updater.supported
+                            text: qsTr("Updates")
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            color: root.mutedText
+                            Layout.fillWidth: true
+                        }
+
+                        CheckBox {
+                            id: updatesCheck
+                            objectName: "updatesCheck"
+                            visible: updater.supported
+                            Layout.fillWidth: true
+                            text: qsTr("Look for new versions on GitHub once a day")
+                            checked: updater.enabled
+                            KeyNavigation.up: raiseOnCallCheck.visible ? raiseOnCallCheck : notificationsCheck
+                            onToggled: updater.enabled = checked
                         }
                     }
                 }
@@ -783,6 +811,70 @@ Popup {
                                     + "<font color=\"" + root.mutedText + "\"> — " + modelData.role + "</font>"
                                 onLinkActivated: url => Qt.openUrlExternally(url)
                                 HoverHandler { cursorShape: parent.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: updater.supported
+                            Layout.fillWidth: true
+                            Layout.topMargin: 4
+                            Layout.preferredHeight: 1
+                            color: root.hairline
+                        }
+
+                        Label {
+                            visible: updater.supported
+                            text: qsTr("Updates")
+                            font.pixelSize: 14
+                            font.weight: Font.DemiBold
+                            Layout.fillWidth: true
+                        }
+
+                        RowLayout {
+                            id: aboutUpdatesRow
+                            visible: updater.supported
+                            Layout.fillWidth: true
+                            spacing: 10
+                            readonly property bool busy: updater.state === "downloading"
+                                || updater.state === "installing"
+                                || updater.checkState === "checking"
+                            readonly property bool found: updater.latestVersion !== ""
+
+                            Label {
+                                Layout.fillWidth: true
+                                font.pixelSize: 12
+                                color: root.mutedText
+                                wrapMode: Text.Wrap
+                                text: updater.state === "downloading"
+                                    ? qsTr("Downloading Omasip %1… %2%").arg(updater.latestVersion).arg(Math.round(updater.progress * 100))
+                                    : updater.state === "installing"
+                                        ? qsTr("Installing Omasip %1…").arg(updater.latestVersion)
+                                        : updater.state === "failed"
+                                            ? qsTr("Omasip %1 couldn't be installed: %2").arg(updater.latestVersion).arg(updater.errorText)
+                                            : aboutUpdatesRow.found
+                                                ? qsTr("Omasip %1 is available.").arg(updater.latestVersion)
+                                                : updater.checkState === "checking"
+                                                    ? qsTr("Looking for a new version…")
+                                                    : updater.checkState === "current"
+                                                        ? qsTr("Omasip %1 is the latest version.").arg(updater.currentVersion)
+                                                        : updater.checkState === "failed"
+                                                            ? qsTr("Couldn't look for a new version: %1").arg(updater.checkError)
+                                                            : qsTr("This is Omasip %1.").arg(updater.currentVersion)
+                            }
+
+                            AppButton {
+                                objectName: "aboutUpdateButton"
+                                primary: aboutUpdatesRow.found
+                                enabled: !aboutUpdatesRow.busy
+                                implicitHeight: 34
+                                text: !aboutUpdatesRow.found
+                                    ? qsTr("Check for updates")
+                                    : !updater.canInstall
+                                        ? qsTr("Download")
+                                        : updater.state === "failed"
+                                            ? qsTr("Try again")
+                                            : qsTr("Update and restart")
+                                onClicked: aboutUpdatesRow.found ? updater.update() : updater.checkNow()
                             }
                         }
                     }

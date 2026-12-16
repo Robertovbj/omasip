@@ -20,6 +20,7 @@
 #include "linkhints.h"
 #include "theme.h"
 #include "translator.h"
+#include "updater.h"
 
 #ifdef OMASIP_HAS_DBUS
 // Adopt the desktop's interface font (e.g. "Adwaita Sans 11") from the portal,
@@ -80,6 +81,8 @@ int main(int argc, char *argv[]) {
     Theme theme;
     Backend backend;
     LinkHints linkHints;
+    Updater updater;
+    QObject::connect(&updater, &Updater::restartRequested, &app, &QCoreApplication::quit);
 
     QQmlApplicationEngine engine;
     QObject::connect(&translator, &Translator::changed, &engine, &QQmlEngine::retranslate);
@@ -87,6 +90,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("theme", &theme);
     engine.rootContext()->setContextProperty("backend", &backend);
     engine.rootContext()->setContextProperty("linkHints", &linkHints);
+    engine.rootContext()->setContextProperty("updater", &updater);
     engine.load(QUrl("qrc:/Main.qml"));
     if (engine.rootObjects().isEmpty())
         return 1;

@@ -20,6 +20,7 @@
 #include "linkhints.h"
 #include "theme.h"
 #include "translator.h"
+#include "updater.h"
 
 namespace {
 
@@ -530,6 +531,8 @@ private slots:
         engine.rootContext()->setContextProperty("backend", &backend);
         LinkHints linkHints;
         engine.rootContext()->setContextProperty("linkHints", &linkHints);
+        Updater updater(Updater::Kind::None, dir.filePath("updater.ini"), "", "0.1.0");
+        engine.rootContext()->setContextProperty("updater", &updater);
         engine.load(QUrl("qrc:/Main.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());

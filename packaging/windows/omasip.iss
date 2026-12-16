@@ -77,3 +77,11 @@ Name: "{autostartup}\Omasip"; Filename: "{app}\omasip.exe"; Tasks: autostart
 
 [Run]
 Filename: "{app}\omasip.exe"; Description: "{cm:LaunchAfter}"; Flags: nowait postinstall skipifsilent
+; Uma atualização feita pelo próprio Omasip (/relaunch=1) o reabre no fim.
+Filename: "{app}\omasip.exe"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
+
+[Code]
+function RelaunchRequested: Boolean;
+begin
+  Result := ExpandConstant('{param:relaunch|0}') = '1';
+end;

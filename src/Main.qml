@@ -661,6 +661,64 @@ ApplicationWindow {
                 }
             }
 
+            // Update available banner (only shown on self-updating / release builds)
+            Rectangle {
+                objectName: "updateBanner"
+                visible: updater.available
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                color: win.surfaceSubtle
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 8
+                    spacing: 10
+
+                    Label {
+                        Layout.fillWidth: true
+                        font.pixelSize: 12
+                        color: theme.foreground
+                        elide: Text.ElideRight
+                        text: updater.state === "downloading"
+                            ? qsTr("Downloading Omasip %1… %2%").arg(updater.latestVersion).arg(Math.round(updater.progress * 100))
+                            : updater.state === "installing"
+                                ? qsTr("Installing Omasip %1…").arg(updater.latestVersion)
+                                : updater.state === "failed"
+                                    ? qsTr("Omasip %1 couldn't be installed: %2").arg(updater.latestVersion).arg(updater.errorText)
+                                    : qsTr("Omasip %1 is available.").arg(updater.latestVersion)
+                    }
+
+                    AppButton {
+                        primary: true
+                        implicitHeight: 28
+                        enabled: updater.state !== "downloading" && updater.state !== "installing"
+                        text: !updater.canInstall
+                            ? qsTr("Download")
+                            : updater.state === "failed"
+                                ? qsTr("Try again")
+                                : qsTr("Update and restart")
+                        onClicked: updater.update()
+                    }
+
+                    IconButton {
+                        iconName: "close"
+                        iconSize: 13
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        onClicked: updater.dismiss()
+                    }
+                }
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 1
+                    color: win.hairline
+                }
+            }
+
             // Live error / status banner so SIP or audio failures are never silent
             Rectangle {
                 visible: backend.statusMessage !== ""
