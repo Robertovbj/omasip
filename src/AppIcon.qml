@@ -55,7 +55,6 @@ Item {
         anchors.centerIn: parent
         scale: Math.min(icon.width, icon.height) / 24
         antialiasing: true
-        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
             fillColor: "transparent"

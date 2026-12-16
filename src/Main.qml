@@ -1268,7 +1268,6 @@ ApplicationWindow {
                                         LayoutMirroring.enabled: false
                                         LayoutMirroring.childrenInherit: true
                                         columns: 3
-                                        uniformCellWidths: true
                                         columnSpacing: dialCard.spacious ? 10 : (dialCard.tightVertical ? 6 : 8)
                                         rowSpacing: dialCard.spacious ? 10 : (dialCard.tightVertical ? 6 : 8)
 
@@ -1637,13 +1636,13 @@ ApplicationWindow {
                                 Layout.maximumWidth: activeCallPane.mobileCall ? 360 : (activeCallPane.mediumCall ? 460 : 900)
                                 Layout.alignment: Qt.AlignHCenter
                                 columns: activeCallPane.mobileCall ? 2 : (activeCallPane.mediumCall ? 3 : 6)
-                                uniformCellWidths: activeCallPane.mobileCall || activeCallPane.mediumCall
                                 columnSpacing: activeCallPane.mobileCall ? 8 : 10
                                 rowSpacing: activeCallPane.mobileCall ? 8 : 10
 
                                 AppButton {
                                     objectName: "muteButton"
                                     Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredWidth: (activeCallPane.mobileCall || activeCallPane.mediumCall) ? 1 : -1
                                     Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: backend.callMuted
                                     iconName: backend.callMuted ? "mic-off" : "mic"
@@ -1653,6 +1652,7 @@ ApplicationWindow {
                                 AppButton {
                                     objectName: "holdButton"
                                     Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredWidth: (activeCallPane.mobileCall || activeCallPane.mediumCall) ? 1 : -1
                                     Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: backend.callOnHold
                                     iconName: backend.callOnHold ? "play" : "pause"
@@ -1662,6 +1662,7 @@ ApplicationWindow {
                                 AppButton {
                                     objectName: "videoToggleButton"
                                     Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredWidth: (activeCallPane.mobileCall || activeCallPane.mediumCall) ? 1 : -1
                                     Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: backend.callVideoEnabled
                                     iconName: backend.callVideoEnabled ? "video" : "video-off"
@@ -1670,6 +1671,7 @@ ApplicationWindow {
                                 }
                                 AppButton {
                                     Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredWidth: (activeCallPane.mobileCall || activeCallPane.mediumCall) ? 1 : -1
                                     Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     primary: win.showInCallKeypad
                                     iconName: "keypad"
@@ -1680,6 +1682,7 @@ ApplicationWindow {
                                     id: transferBtn
                                     objectName: "transferButton"
                                     Layout.fillWidth: activeCallPane.mobileCall || activeCallPane.mediumCall
+                                    Layout.preferredWidth: (activeCallPane.mobileCall || activeCallPane.mediumCall) ? 1 : -1
                                     Layout.columnSpan: activeCallPane.mobileCall ? 2 : 1
                                     Layout.preferredHeight: activeCallPane.mobileCall ? 44 : 38
                                     iconName: "transfer"
@@ -2297,7 +2300,6 @@ ApplicationWindow {
                     anchors.leftMargin: 6
                     anchors.rightMargin: 6
                     spacing: 4
-                    uniformCellSizes: true
 
                     Repeater {
                         model: [
