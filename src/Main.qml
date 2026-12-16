@@ -235,6 +235,8 @@ ApplicationWindow {
         enabled: !win.dialogOpen && !hintLayer.visible
         onActivated: {
             if (win.textInputFocused) {
+                if (win.activeFocusItem)
+                    win.activeFocusItem.focus = false
                 win.contentItem.forceActiveFocus()
             } else if (backend.incomingRinging) {
                 backend.declineIncoming()
