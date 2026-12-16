@@ -62,3 +62,12 @@ sudo apt install build-essential cmake pkg-config libpjproject-dev \
 ### macOS & Windows
 
 CMake discovers `libpjproject` via `pkg-config` (`brew install pjproject` on macOS, or `vcpkg install pjsip` on Windows). When `libpjproject` is not present at build time, Omasip still builds and runs all tests cleanly and shows a banner in the window explaining how to link PJSIP for live calls.
+
+## Releases
+
+The [releases](https://github.com/higorhgon/omasip/releases) provide:
+
+- `omasip-<version>-x86_64.AppImage`: portable Linux AppImage (Ubuntu 24.04+).
+- `omasip-<version>-windows-x64-setup.exe` and `.zip`: Windows installer and portable package. Requires **Windows 10 version 1809 or later** (or Windows 11), the Qt 6 minimum — on older builds such as LTSB 2016 (1607) Omasip cannot launch and the installer refuses to install.
+- `omasip-<version>-macos-x64.dmg`: macOS Intel image (macOS 13+).
+- `omasip-<version>-android-arm64.apk`: Android ARM64 package.
