@@ -760,7 +760,7 @@ ApplicationWindow {
                                     clip: true
                                     text: backend.searchQuery
                                     onTextChanged: backend.searchQuery = text
-                                    Keys.onEscapePressed: win.contentItem.forceActiveFocus()
+                                    Keys.onEscapePressed: { focus = false; win.contentItem.forceActiveFocus() }
 
                                     Label {
                                         anchors.fill: parent
@@ -1234,7 +1234,7 @@ ApplicationWindow {
                                                 text: backend.dialText
                                                 onTextChanged: backend.dialText = text
                                                 onAccepted: backend.dial(text, false)
-                                                Keys.onEscapePressed: win.contentItem.forceActiveFocus()
+                                                Keys.onEscapePressed: { focus = false; win.contentItem.forceActiveFocus() }
 
                                                 Label {
                                                     anchors.fill: parent
@@ -2001,7 +2001,7 @@ ApplicationWindow {
                                                 text = ""
                                             }
                                         }
-                                        Keys.onEscapePressed: win.contentItem.forceActiveFocus()
+                                        Keys.onEscapePressed: { focus = false; win.contentItem.forceActiveFocus() }
 
                                         Label {
                                             anchors.fill: parent
