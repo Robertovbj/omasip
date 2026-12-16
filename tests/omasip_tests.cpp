@@ -353,24 +353,27 @@ private slots:
         QLocalServer events;
         QVERIFY(events.listen(hypr.filePath("events.sock")));
 
-        // Once on start, and once more when the event socket connects.
+        // Once on start, and once more when the event socket connects (if the
+        // first process has already finished).
         Theme theme(dir.path(), nullptr, command, events.fullServerName());
         QTRY_VERIFY(events.hasPendingConnections());
         QLocalSocket *hyprland = events.nextPendingConnection();
-        QTRY_COMPARE(lines(hypr.filePath("calls")), 2);
         QTRY_COMPARE(theme.radius(), 4);
+        QTest::qWait(300);
+        const int baseline = lines(hypr.filePath("calls"));
+        QVERIFY(baseline >= 1 && baseline <= 2);
 
         QVERIFY(write(hypr.filePath("response.json"), "{\"int\":10}"));
         QTest::qWait(300);
-        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        QCOMPARE(lines(hypr.filePath("calls")), baseline);
         // Events arrive in pieces; only a whole configreloaded line counts.
         hyprland->write("activewindow>>kitty,~\nconfigrel");
         hyprland->flush();
         QTest::qWait(100);
-        QCOMPARE(lines(hypr.filePath("calls")), 2);
+        QCOMPARE(lines(hypr.filePath("calls")), baseline);
         hyprland->write("oaded>>\n");
         QTRY_COMPARE(theme.radius(), 10);
-        QCOMPARE(lines(hypr.filePath("calls")), 3);
+        QCOMPARE(lines(hypr.filePath("calls")), baseline + 1);
     }
 
     void themeReachesHyprlandOnceItListens() {
